@@ -28,6 +28,13 @@ for (const script of ["/dashboard.js", "/dashboard-features.js", "/media-gallery
   assert.ok(html.includes('src="' + script), "Missing dashboard script: " + script);
 }
 assert.doesNotMatch(html, /data-tab="(?:family|sos|sos-alerts)"/i, "Removed Family/SOS tabs must not return");
+assert.match(html, /id="fg-sync-now"/, "Dashboard must expose the Sync Now control");
+assert.match(html, /id="fg-export-data"/, "Dashboard must expose the JSON export control");
+assert.match(fs.readFileSync("backend/main.py", "utf8"), /@app\.get\("\/payment\/my-utr"\)/, "JSON export payment endpoint must exist");
+assert.match(fs.readFileSync("backend/main.py", "utf8"), /@app\.get\("\/api\/media"\)/, "JSON export media endpoint must exist");
+assert.ok(fs.readFileSync("web/dashboard.js", "utf8").includes('["sms_summary","SMS safety summary"]'), "Privacy tab must expose SMS summary consent");
+assert.ok(fs.readFileSync("web/dashboard.js", "utf8").includes("Number(c.amount)"), "UPI amount must come from backend configuration");
+assert.ok(fs.readFileSync("web/dashboard-features.js", "utf8").includes("Premium ₹1,999/month"), "Overview must not show a stale hard-coded Premium price");
 
 const js = [
   fs.readFileSync("web/dashboard.js", "utf8"),
@@ -37,7 +44,7 @@ const js = [
 for (const id of [
   "device-list", "consent-controls", "payment-history", "fg-overview-account",
   "fg-location-content", "fg-app-content", "fg-live-sessions", "fg-live-video",
-  "fg-media-content", "fg-refresh-media",
+  "fg-media-content", "fg-refresh-media", "fg-sync-now", "fg-export-data", "fg-sync-status",
 ]) {
   assert.ok(html.includes('id="' + id + '"'), "Dashboard HTML is missing required control: " + id);
   assert.ok(js.includes(id), "Dashboard scripts no longer reference required control: " + id);
