@@ -59,6 +59,7 @@ def test_upi_utr_end_to_end_manual_approval_activates_30_day_premium(api, monkey
     config = client.get("/payment/upi-config")
     assert config.status_code == 200
     assert config.json()["amount"] == 199900
+    assert "am=1999.00" in config.json()["upiUri"]
     assert config.json()["currency"] == "INR"
     assert config.json()["mode"] == "manual_review"
 
