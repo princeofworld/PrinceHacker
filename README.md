@@ -10,7 +10,7 @@ A consent-first family-safety Android app with a companion website dashboard and
 - Live media: camera and screen sharing are user-started, preceded by an in-app disclosure and Android permission/system confirmation, and show a persistent notification with Stop. WebRTC uses temporary Metered ICE/TURN credentials and short-lived signaling sessions. The signaling API does not record the video stream.
 - Remote safety commands: dashboard alerts/ring-style notifications are checked while the app is foregrounded. Temporary in-app pause requests require acceptance on the device and can be declined/unlocked locally; Android and other apps are never locked.
 - Private photo gallery: users explicitly choose photos through Android's system photo picker before upload.
-- Payments: one-time ₹999 UPI for 30 days, with manual UTR verification; no automatic recurring mandate.
+- Payments: one-time ₹1999 UPI for 30 days, with manual UTR verification; no automatic recurring mandate.
 - Backend: FastAPI with SQLite fallback and PostgreSQL support through DATABASE_URL.
 - GitHub Actions: backend regression tests (SQLite/PostgreSQL), frontend JavaScript syntax checks, Android APK build, APK signature verification and artifact upload. If release signing secrets are absent, the workflow produces an unsigned debug APK artifact, not a signed release.
 
