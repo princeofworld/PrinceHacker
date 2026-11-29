@@ -1,0 +1,30 @@
+name: React Dashboard Production Build
+on:
+  push:
+    branches:
+      - feature/dashboard-sync-export-storage
+    paths:
+      - "web/react-dashboard/**"
+      - ".github/workflows/react-dashboard-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/react-dashboard/**"
+      - ".github/workflows/react-dashboard-build.yml"
+permissions:
+  contents: read
+jobs:
+  react-dashboard-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/react-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build production bundle
+        run: npm run build
