@@ -232,6 +232,10 @@ class MainActivity : ComponentActivity() {
                         consentAccepted = consentAccepted,
                         permissionStatusText = permissionStatusText,
                         permissionSetupComplete = permissionSetupComplete,
+                        installedAppsSync = installedAppsSync,
+                        callsContactsSync = callsContactsSync,
+                        onInstalledAppsSyncChanged = { updateInstalledAppsSync(it) },
+                        onCallsContactsSyncChanged = { updateCallsContactsSync(it) },
                         onAcceptAndContinue = {
                             getSharedPreferences("familyguard_privacy", Context.MODE_PRIVATE)
                                 .edit().putBoolean("parental_disclosure_accepted_v1", true).apply()
@@ -989,7 +993,7 @@ class MainActivity : ComponentActivity() {
         val apps = "Available through Android app visibility; no runtime prompt"
         val photos = "Android system photo picker; selected photos only"
         val screen = "Android confirmation required each time a sharing session starts"
-        permissionStatusText = "Location: $location\\nNotifications: $notifications\\nUsage Access: $usage\\nInstalled Apps: $apps\\nPhoto Gallery: $photos\\nCamera: $camera\\nScreen Sharing: $screen\\nCalls & Contacts: $calls\\nBackground location: Not requested; sharing uses a user-started foreground service."
+        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera: $camera\nScreen Sharing: $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
     }
 
     private fun openPremiumCheckout() {
@@ -1154,6 +1158,10 @@ private fun PermissionSetupScreen(
     consentAccepted: Boolean,
     permissionStatusText: String,
     permissionSetupComplete: Boolean,
+    installedAppsSync: Boolean,
+    callsContactsSync: Boolean,
+    onInstalledAppsSyncChanged: (Boolean) -> Unit,
+    onCallsContactsSyncChanged: (Boolean) -> Unit,
     onAcceptAndContinue: () -> Unit,
     onContinueSetup: () -> Unit,
     onOpenUsageAccess: () -> Unit,
@@ -1180,6 +1188,15 @@ private fun PermissionSetupScreen(
                             Text(category, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text(status, modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                    Divider()
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Installed Apps & Screen Time Sync", modifier = Modifier.weight(1f))
+                        Switch(checked = installedAppsSync, onCheckedChange = onInstalledAppsSyncChanged)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Calls & Contacts totals sync", modifier = Modifier.weight(1f))
+                        Switch(checked = callsContactsSync, onCheckedChange = onCallsContactsSyncChanged)
                     }
                 }
             }
