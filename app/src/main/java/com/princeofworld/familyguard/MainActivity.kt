@@ -37,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -1192,11 +1193,11 @@ private fun PermissionSetupScreen(
                     Divider()
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Installed Apps & Screen Time Sync", modifier = Modifier.weight(1f))
-                        Switch(checked = installedAppsSync, onCheckedChange = onInstalledAppsSyncChanged)
+                        Switch(checked = installedAppsSync, onCheckedChange = onInstalledAppsSyncChanged, enabled = consentAccepted)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Calls & Contacts totals sync", modifier = Modifier.weight(1f))
-                        Switch(checked = callsContactsSync, onCheckedChange = onCallsContactsSyncChanged)
+                        Switch(checked = callsContactsSync, onCheckedChange = onCallsContactsSyncChanged, enabled = consentAccepted)
                     }
                 }
             }
@@ -1219,6 +1220,11 @@ private fun PermissionSetupScreen(
                 }
                 OutlinedButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text("DECLINE & EXIT") }
             } else {
+                Text(
+                    if (permissionSetupComplete) "Core location and notification permissions are ready."
+                    else "Some core permissions are still pending. You can continue now and return to setup later.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Button(onClick = onContinueSetup, modifier = Modifier.fillMaxWidth()) { Text("CONTINUE PERMISSION SETUP") }
                 OutlinedButton(onClick = onOpenUsageAccess, modifier = Modifier.fillMaxWidth()) { Text("OPEN USAGE ACCESS SETTINGS") }
                 Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text("FINISH & OPEN DASHBOARD") }
