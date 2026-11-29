@@ -14,12 +14,54 @@
  const stamp=value=>value?new Date(Number(value)*1000).toLocaleString():"—";
  const deviceData=async()=>{const d=await api("/devices");return d.devices||[];};
  async function overview(){
-  const [profile,billing,devices]=await Promise.all([api("/api/profile"),api("/billing/status"),deviceData()]);
+  const [profile,billing,devices,media]=await Promise.all([
+   api("/api/profile"),api("/billing/status"),deviceData(),api("/api/media").catch(()=>({items:[]}))
+  ]);
   $("fg-overview-account").textContent=(profile.name||profile.email||"Signed-in account")+" · "+(profile.email||"");
   $("fg-overview-plan").textContent="Plan: "+(billing.plan||billing.status||"Free")+" · Premium ₹999/month";
   $("fg-overview-devices").textContent=devices.length+" registered device(s) · "+devices.filter(x=>x.online).length+" online · "+devices.filter(x=>!x.online).length+" offline";
   const enabled=devices.filter(x=>x.apps_sync_enabled||x.location_granted).length;
   $("fg-overview-consent").textContent=enabled+" device(s) report enabled app/usage or location permissions. Consent controls remain available in the Privacy section below.";
+  const sumWhen=(key,enabled)=>devices.reduce((n,d)=>n+(d[enabled]?Number(d[key]||0):0),0);
+  const duration=seconds=>{const s=Math.max(0,Number(seconds)||0),h=Math.floor(s/3600),m=Math.floor((s%3600)/60);return h+" h "+m+" m";};
+  const live=devices.some(d=>!!d.location&&!!d.location_granted);
+  const online=devices.filter(d=>d.online).length;
+  const syncTimes=devices.filter(d=>d.apps_sync_enabled||d.calls_contacts_sync_enabled).map(d=>Number(d.summary_last_synced_at||0)).filter(Boolean);
+  const lastSync=syncTimes.length?Math.max(...syncTimes):0;
+  const photoCount=Array.isArray(media.items)?media.items.length:0;
+  const appCount=sumWhen("installed_apps_count","apps_sync_enabled");
+  const socialNames=["whatsapp","instagram","facebook","telegram","snapchat","x"];
+  const socialCount=devices.reduce((n,d)=>n+(d.apps_sync_enabled&&Array.isArray(d.installed_apps)?d.installed_apps.filter(x=>socialNames.some(k=>String(typeof x==="string"?x:(x?.name||"")).toLowerCase().includes(k))).length:0),0);
+  const callsCount=sumWhen("today_calls_count","calls_contacts_sync_enabled");
+  const smsCount=sumWhen("sms_today_count","calls_contacts_sync_enabled");
+  const talkSeconds=sumWhen("today_calls_duration_sec","calls_contacts_sync_enabled");
+  const contactsCount=sumWhen("contacts_count","calls_contacts_sync_enabled");
+  const cards=[
+   ["☎","Calls Summary", callsCount+" calls","Aggregate count only · shown when call-summary sync is ON",callsCount||devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["◷","Total Talk Time",duration(talkSeconds),"Today · shown when call-summary sync is ON",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["●","Call Recordings","Not collected","Private call audio is never captured","off"],
+   ["♙","Contacts",contactsCount+" contacts","Count only · no names or numbers",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["▣","Social Media",socialCount+" listed apps","Installed-app inventory only; no messages",devices.some(d=>d.apps_sync_enabled)?"neutral":"off"],
+   ["◎","Browsing History","Not collected","Browser history and visited pages are not read","off"],
+   ["⌖","GPS Live Tracking",live?"Sharing active":"Sharing off",live?"Visible, user-started location share":"No consented live location available",live?"":"off"],
+   ["▧","Photos",photoCount+" shared photos","Only photos explicitly selected by the device user","neutral"],
+   ["◉","Ambient Live Recording","Unavailable","Microphone is not remotely activated","off"],
+   ["▦","Installed Apps",appCount+" apps listed","Names only when app-sync consent is enabled",devices.some(d=>d.apps_sync_enabled)?"neutral":"off"]
+  ];
+  const grid=$("fg-metric-grid");grid.replaceChildren();
+  cards.forEach(([icon,label,value,meta,state])=>{
+   const card=el("article","", "metric-card");
+   const top=el("div","", "flex items-center justify-between gap-2");
+   top.append(el("span",icon,"metric-icon"),el("span",state==="off"?"Not collected":state==="neutral"?"Summary":"Live", "metric-status"+(state==="off"?" off":state==="neutral"?" neutral":"")));
+   card.append(top,el("p",label,"metric-label mt-3"),el("p",value,"metric-value"),el("p",meta,"metric-meta"));
+   grid.append(card);
+  });
+  const sync=$("fg-metric-sync");
+  sync.textContent=lastSync?"Last sync: "+stamp(lastSync):"No summary sync yet";
+  sync.className="metric-status "+(lastSync?"":"neutral");
+  $("fg-metric-device-status").textContent=devices.length
+   ? devices.length+" device(s) · "+online+" online · "+(devices.length-online)+" offline · "+(live?"At least one device is sharing location":"No active location share")
+   : "No devices registered yet. Sign in on a device you own to connect it.";
  }
  async function locations(){
   const root=$("fg-location-content");root.replaceChildren();
