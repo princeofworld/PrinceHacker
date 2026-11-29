@@ -4,9 +4,9 @@ const assert = require("node:assert/strict");
 
 const html = fs.readFileSync("web/dashboard.html", "utf8");
 const homepage = fs.readFileSync("web/index.html", "utf8");
-assert.match(homepage, /releases\/latest\/download\/Golden\.Prince-release-signed\.apk/, "Homepage APK download must match the published release asset");
+assert.match(homepage, /releases\/latest\/download\/PrinceCircle-release-signed\.apk/, "Homepage APK download must match the published release asset");
 assert.doesNotMatch(homepage, /releases\/latest\/download\/Golden Prince-release-signed\.apk/, "Homepage must not use the old broken APK filename");
-assert.match(html, /releases\/latest\/download\/Golden\.Prince-release-signed\.apk/, "Dashboard APK download must match the published release asset");
+assert.match(html, /releases\/latest\/download\/PrinceCircle-release-signed\.apk/, "Dashboard APK download must match the published release asset");
 const requiredTabs = [
   "overview",
   "profile",
@@ -47,4 +47,4 @@ assert.ok(featureJs.includes('api("/api/profile")'), "Overview must use the prof
 const backend = fs.readFileSync("backend/main.py", "utf8");
 assert.ok(backend.includes("payload.today_calls_count if payload.calls_contacts_sync_enabled else 0"), "Call totals must be cleared when calls/contacts sync is OFF");
 assert.ok(backend.includes("payload.contacts_count if payload.calls_contacts_sync_enabled else 0"), "Contact totals must be cleared when calls/contacts sync is OFF");
-process.stdout.write("Golden Prince dashboard smoke checks passed.\n");
+process.stdout.write("PrinceCircle dashboard smoke checks passed.\n");
