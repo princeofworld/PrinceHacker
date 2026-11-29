@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var loginMessage by mutableStateOf("")
     private var locationText by mutableStateOf("Location permission has not been requested.")
     private var consentAccepted by mutableStateOf(false)
+    private var permissionSetupVisible by mutableStateOf(false)
     private var usageText by mutableStateOf("Usage report is available to Premium subscribers after enabling Usage Access.")
     private var premium by mutableStateOf(false)
     private var billingReady by mutableStateOf(false)
@@ -196,6 +197,8 @@ class MainActivity : ComponentActivity() {
         installedAppsSync = summaryPrefs.getBoolean(DeviceSummarySyncWorker.KEY_APPS, false)
         callsContactsSync = summaryPrefs.getBoolean(DeviceSummarySyncWorker.KEY_CALLS, false)
         signedIn = !getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).getString("idToken", null).isNullOrBlank()
+        permissionSetupVisible = signedIn && !getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
+            .getBoolean("one_time_setup_completed_v1", false)
         if (signedIn) {
             refreshSubscriptionStatus()
             verificationExecutor.execute {
@@ -224,13 +227,24 @@ class MainActivity : ComponentActivity() {
                         onLogin = { email, password -> authenticateFamily(email, password) },
                         onOpenWebsite = { openWebPage("https://princehacker.onrender.com/") }
                     )
-                } else if (!consentAccepted) {
-                    ParentalConsentDisclosureScreen(
-                        onAccept = {
+                } else if (permissionSetupVisible || !consentAccepted) {
+                    PermissionSetupScreen(
+                        consentAccepted = consentAccepted,
+                        permissionStatusText = permissionStatusText,
+                        permissionSetupComplete = permissionSetupComplete,
+                        onAcceptAndContinue = {
                             getSharedPreferences("familyguard_privacy", Context.MODE_PRIVATE)
                                 .edit().putBoolean("parental_disclosure_accepted_v1", true).apply()
                             consentAccepted = true
                             refreshUsageReport()
+                            beginPermissionSetup()
+                        },
+                        onContinueSetup = { beginPermissionSetup() },
+                        onOpenUsageAccess = { openUsageAccessSettings() },
+                        onFinish = {
+                            getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
+                                .edit().putBoolean("one_time_setup_completed_v1", true).apply()
+                            permissionSetupVisible = false
                         },
                         onDecline = { finish() }
                     )
@@ -242,7 +256,7 @@ class MainActivity : ComponentActivity() {
                     usageAccessGranted = usageAccessGranted,
                     permissionSetupComplete = permissionSetupComplete,
                     familyConsentEnabled = familyConsentEnabled,
-                    onSetupPermissions = { beginPermissionSetup() },
+                    onSetupPermissions = { permissionSetupVisible = true; beginPermissionSetup() },
                     onUsage = { openUsageAccessSettings() },
                     onOpenWebsite = { openWebPage("https://princehacker.onrender.com/") },
                     onLogout = { logout() },
@@ -652,6 +666,8 @@ class MainActivity : ComponentActivity() {
                 FamilyGuardApi.saveSession(this, result)
                 runOnUiThread {
                     signedIn = true
+                    permissionSetupVisible = !getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
+                        .getBoolean("one_time_setup_completed_v1", false)
                     startRemoteCommandPolling()
                     loginMessage = "Signed in successfully."
                     refreshSubscriptionStatus()
@@ -968,7 +984,12 @@ class MainActivity : ComponentActivity() {
         }
         usageAccessGranted = hasUsageAccess()
         permissionSetupComplete = hasLocationPermission() && hasNotificationPermission() && (!premium || hasUsageAccess())
-        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nBackground location permission: Not requested; sharing uses a user-started foreground service.\nBattery exemption: Not requested (not needed)"
+        val camera = if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) "Granted" else "Requested only when camera sharing starts"
+        val calls = if (hasCallAndContactsPermissions()) "Granted" else "Optional; Android prompt appears when sync is enabled"
+        val apps = "Available through Android app visibility; no runtime prompt"
+        val photos = "Android system photo picker; selected photos only"
+        val screen = "Android confirmation required each time a sharing session starts"
+        permissionStatusText = "Location: $location\\nNotifications: $notifications\\nUsage Access: $usage\\nInstalled Apps: $apps\\nPhoto Gallery: $photos\\nCamera: $camera\\nScreen Sharing: $screen\\nCalls & Contacts: $calls\\nBackground location: Not requested; sharing uses a user-started foreground service."
     }
 
     private fun openPremiumCheckout() {
@@ -1127,6 +1148,68 @@ class MainActivity : ComponentActivity() {
 
 }
 
+
+@Composable
+private fun PermissionSetupScreen(
+    consentAccepted: Boolean,
+    permissionStatusText: String,
+    permissionSetupComplete: Boolean,
+    onAcceptAndContinue: () -> Unit,
+    onContinueSetup: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+    onFinish: () -> Unit,
+    onDecline: () -> Unit
+) {
+    var adultConfirmed by remember(consentAccepted) { mutableStateOf(consentAccepted) }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+            Text("One-Time Permission Setup", style = MaterialTheme.typography.headlineMedium)
+            Text("All permission categories are shown on this one screen. Android may still display its own system prompt or Settings page for each protected permission.")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Permission status", style = MaterialTheme.typography.titleLarge)
+                    listOf("Location", "Notifications", "Usage Access", "Installed Apps", "Photo Gallery", "Camera", "Screen Sharing", "Calls & Contacts").forEach { category ->
+                        val status = permissionStatusText.lineSequence()
+                            .firstOrNull { it.startsWith("$category:") }
+                            ?.substringAfter(":")?.trim() ?: "Status refreshes when you return to the app"
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(category, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(status, modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Important privacy information", style = MaterialTheme.typography.titleMedium)
+                    Text("Location is shared only after the device user separately opts in and starts a visible session. A persistent notification and Stop control remain visible.")
+                    Text("Usage Access and Installed Apps summaries are optional. Calls & Contacts reports contain totals only, not names, phone numbers, message contents or call details.")
+                    Text("Photos are chosen individually with Android's system photo picker. Camera sharing starts only after a separate user action. Android asks for screen-capture confirmation each time screen sharing starts.")
+                    Text("Android controls these permissions. PrinceCircle cannot silently grant them, combine separate system dialogs, or prevent you from revoking access in Settings.")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(checked = adultConfirmed, onCheckedChange = { adultConfirmed = it })
+                Text("I am the parent/legal guardian or authorized adult, and I have reviewed this notice and obtained the required consent.")
+            }
+            if (!consentAccepted) {
+                Button(onClick = onAcceptAndContinue, enabled = adultConfirmed, modifier = Modifier.fillMaxWidth()) {
+                    Text("ACCEPT NOTICE & CONTINUE SETUP")
+                }
+                OutlinedButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text("DECLINE & EXIT") }
+            } else {
+                Button(onClick = onContinueSetup, modifier = Modifier.fillMaxWidth()) { Text("CONTINUE PERMISSION SETUP") }
+                OutlinedButton(onClick = onOpenUsageAccess, modifier = Modifier.fillMaxWidth()) { Text("OPEN USAGE ACCESS SETTINGS") }
+                Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text("FINISH & OPEN DASHBOARD") }
+                Text("Some categories are optional or use a system picker/session confirmation rather than a permanent permission. You can finish setup without enabling every optional feature.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
 
 @Composable
 private fun ParentalConsentDisclosureScreen(
