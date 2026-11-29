@@ -22,27 +22,31 @@
   $("fg-overview-devices").textContent=devices.length+" registered device(s) · "+devices.filter(x=>x.online).length+" online · "+devices.filter(x=>!x.online).length+" offline";
   const enabled=devices.filter(x=>x.apps_sync_enabled||x.location_granted).length;
   $("fg-overview-consent").textContent=enabled+" device(s) report enabled app/usage or location permissions. Consent controls remain available in the Privacy section below.";
-  const sum=key=>devices.reduce((n,d)=>n+Number(d[key]||0),0);
+  const sumWhen=(key,enabled)=>devices.reduce((n,d)=>n+(d[enabled]?Number(d[key]||0):0),0);
   const duration=seconds=>{const s=Math.max(0,Number(seconds)||0),h=Math.floor(s/3600),m=Math.floor((s%3600)/60);return h+" h "+m+" m";};
-  const live=devices.some(d=>!!d.location);
+  const live=devices.some(d=>!!d.location&&!!d.location_granted);
   const online=devices.filter(d=>d.online).length;
-  const syncTimes=devices.map(d=>Number(d.summary_last_synced_at||0)).filter(Boolean);
+  const syncTimes=devices.filter(d=>d.apps_sync_enabled||d.calls_contacts_sync_enabled).map(d=>Number(d.summary_last_synced_at||0)).filter(Boolean);
   const lastSync=syncTimes.length?Math.max(...syncTimes):0;
   const photoCount=Array.isArray(media.items)?media.items.length:0;
-  const appCount=sum("installed_apps_count");
+  const appCount=sumWhen("installed_apps_count","apps_sync_enabled");
   const socialNames=["whatsapp","instagram","facebook","telegram","snapchat","x"];
-  const socialCount=devices.reduce((n,d)=>n+(Array.isArray(d.installed_apps)?d.installed_apps.filter(x=>socialNames.some(k=>String(typeof x==="string"?x:(x?.name||"")).toLowerCase().includes(k))).length:0),0);
+  const socialCount=devices.reduce((n,d)=>n+(d.apps_sync_enabled&&Array.isArray(d.installed_apps)?d.installed_apps.filter(x=>socialNames.some(k=>String(typeof x==="string"?x:(x?.name||"")).toLowerCase().includes(k))).length:0),0);
+  const callsCount=sumWhen("today_calls_count","calls_contacts_sync_enabled");
+  const smsCount=sumWhen("sms_today_count","calls_contacts_sync_enabled");
+  const talkSeconds=sumWhen("today_calls_duration_sec","calls_contacts_sync_enabled");
+  const contactsCount=sumWhen("contacts_count","calls_contacts_sync_enabled");
   const cards=[
-   ["☎","Calls & SMS", "Calls: "+sum("today_calls_count")+" · SMS: "+sum("sms_today_count"),"Aggregate counts only","neutral"],
-   ["◷","Total Talk Time",duration(sum("today_calls_duration_sec")),"Today · call duration summary","neutral"],
+   ["☎","Calls Summary", callsCount+" calls","Aggregate count only · shown when call-summary sync is ON",callsCount||devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["◷","Total Talk Time",duration(talkSeconds),"Today · shown when call-summary sync is ON",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
    ["●","Call Recordings","Not collected","Private call audio is never captured","off"],
-   ["♙","Contacts",sum("contacts_count")+" contacts","Count only · no names or numbers","neutral"],
-   ["▣","Social Media",socialCount+" listed apps","Installed-app inventory only; no messages","neutral"],
+   ["♙","Contacts",contactsCount+" contacts","Count only · no names or numbers",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["▣","Social Media",socialCount+" listed apps","Installed-app inventory only; no messages",devices.some(d=>d.apps_sync_enabled)?"neutral":"off"],
    ["◎","Browsing History","Not collected","Browser history and visited pages are not read","off"],
-   ["⌖","GPS Live Tracking",live?"Sharing active":"Sharing off",live?"Visible, user-started location share":"Starts only with on-device consent",""+(live?"":"off")],
+   ["⌖","GPS Live Tracking",live?"Sharing active":"Sharing off",live?"Visible, user-started location share":"No consented live location available",live?"":"off"],
    ["▧","Photos",photoCount+" shared photos","Only photos explicitly selected by the device user","neutral"],
    ["◉","Ambient Live Recording","Unavailable","Microphone is not remotely activated","off"],
-   ["▦","Installed Apps",appCount+" apps listed","Names only when app-sync consent is enabled","neutral"]
+   ["▦","Installed Apps",appCount+" apps listed","Names only when app-sync consent is enabled",devices.some(d=>d.apps_sync_enabled)?"neutral":"off"]
   ];
   const grid=$("fg-metric-grid");grid.replaceChildren();
   cards.forEach(([icon,label,value,meta,state])=>{
