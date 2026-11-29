@@ -994,7 +994,7 @@ class MainActivity : ComponentActivity() {
         val apps = "Available through Android app visibility; no runtime prompt"
         val photos = "Android system photo picker; selected photos only"
         val screen = "Android confirmation required each time a sharing session starts"
-        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera: $camera\nScreen Sharing: $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
+        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera / Screen Sharing: Camera — $camera; Screen — $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
     }
 
     private fun openPremiumCheckout() {
@@ -1177,11 +1177,11 @@ private fun PermissionSetupScreen(
         ) {
             Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
             Text("One-Time Permission Setup", style = MaterialTheme.typography.headlineMedium)
-            Text("All permission categories are shown on this one screen. Android may still display its own system prompt or Settings page for each protected permission.")
+            Text("All seven requested permission categories are shown on this one screen. Android may still display its own system prompt or Settings page for each protected permission.")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Permission status", style = MaterialTheme.typography.titleLarge)
-                    listOf("Location", "Notifications", "Usage Access", "Installed Apps", "Photo Gallery", "Camera", "Screen Sharing", "Calls & Contacts").forEach { category ->
+                    listOf("Location", "Notifications", "Usage Access", "Installed Apps", "Photo Gallery", "Camera / Screen Sharing", "Calls & Contacts").forEach { category ->
                         val status = permissionStatusText.lineSequence()
                             .firstOrNull { it.startsWith("$category:") }
                             ?.substringAfter(":")?.trim() ?: "Status refreshes when you return to the app"
