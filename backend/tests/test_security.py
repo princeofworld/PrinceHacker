@@ -58,7 +58,8 @@ def test_upi_utr_end_to_end_manual_approval_activates_30_day_premium(api, monkey
 
     config = client.get("/payment/upi-config")
     assert config.status_code == 200
-    assert config.json()["amount"] == 99900
+    assert config.json()["amount"] == 199900
+    assert "am=1999.00" in config.json()["upiUri"]
     assert config.json()["currency"] == "INR"
     assert config.json()["mode"] == "manual_review"
 
@@ -85,7 +86,7 @@ def test_upi_utr_end_to_end_manual_approval_activates_30_day_premium(api, monkey
     pending = client.get("/admin/api/payments", auth=admin_auth())
     assert pending.status_code == 200
     payment = next(p for p in pending.json()["payments"] if p["id"] == submitted.json()["paymentId"])
-    assert payment["amount_paise"] == 99900
+    assert payment["amount_paise"] == 199900
     assert payment["status"] == "pending"
 
     approved = client.post(
