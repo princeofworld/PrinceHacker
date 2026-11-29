@@ -30,14 +30,14 @@ def test_phase1_migrations_are_idempotent_and_preserve_payment_and_summary_data(
     with main.db() as conn:
         conn.execute("UPDATE devices SET today_calls_count=7,contacts_count=21,sms_today_count=4,sms_safety_status='review' WHERE device_id=?", (device_id,))
         conn.execute("INSERT INTO utr_payments(id,uid,utr,amount_paise,status,created) VALUES(?,?,?,?,?,?)",
-                     ("payment-"+uuid.uuid4().hex, user["localId"], uuid.uuid4().hex[:12], 99900, "pending", __import__("time").time()))
+                     ("payment-"+uuid.uuid4().hex, user["localId"], uuid.uuid4().hex[:12], 199900, "pending", __import__("time").time()))
     main.init_db()
     main.init_db()
     with main.db() as conn:
         row=conn.execute("SELECT today_calls_count,contacts_count,sms_today_count,sms_safety_status FROM devices WHERE device_id=?", (device_id,)).fetchone()
         payment=conn.execute("SELECT amount_paise,status FROM utr_payments WHERE uid=?", (user["localId"],)).fetchone()
     assert tuple(row[k] for k in ("today_calls_count","contacts_count","sms_today_count","sms_safety_status")) == (7,21,4,"review")
-    assert payment["amount_paise"] == 99900 and payment["status"] == "pending"
+    assert payment["amount_paise"] == 199900 and payment["status"] == "pending"
 
 
 def test_legacy_sqlite_device_migration_adds_all_summary_columns_without_data_loss(monkeypatch, tmp_path):
