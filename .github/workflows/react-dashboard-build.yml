@@ -2,6 +2,7 @@ name: React Dashboard Production Build
 on:
   push:
     branches:
+      - main
       - feature/dashboard-sync-export-storage
     paths:
       - "web/react-dashboard/**"
