@@ -207,7 +207,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none -gpu swiftshader_indirect -no-snapshot -no-metrics
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             echo "Waiting for Android device transport..."
             timeout 900 adb wait-for-device
 
