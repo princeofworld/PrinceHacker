@@ -47,6 +47,8 @@ class DeviceSummarySyncWorker(context: Context, params: WorkerParameters) : Work
                 .put("apps_sync_enabled", appsOn)
                 .put("calls_contacts_sync_enabled", callsOn)
                 .put("battery_percent", if (remoteConsent.optBoolean("battery", false)) batteryPercent() ?: JSONObject.NULL else JSONObject.NULL)
+                .put("storage_used_bytes", storageBytes(used = true))
+                .put("storage_total_bytes", storageBytes(used = false))
             if (appsOn && prefs.getBoolean(KEY_APPS, false) && !isStopped && hasUsageAccess()) {
                 val appSnapshot = installedApps()
                 body.put("installed_apps_count", appSnapshot.first)
@@ -76,6 +78,14 @@ class DeviceSummarySyncWorker(context: Context, params: WorkerParameters) : Work
     }
 
     private fun granted(p: String) = applicationContext.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    private fun storageBytes(used: Boolean): Long {
+        val stat = android.os.StatFs(applicationContext.filesDir.absolutePath)
+        val total = stat.totalBytes.coerceAtLeast(0L)
+        val available = stat.availableBytes.coerceIn(0L, total)
+        return if (used) total - available else total
+    }
+
     private fun batteryPercent(): Int? {
         val status = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
         val level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
