@@ -226,25 +226,26 @@ object FamilyGuardApi {
     }
 
     fun authenticate(email: String, password: String): JSONObject {
-        require(email.isNotBlank()) { "Enter your email address." }
-        require(password.isNotBlank()) { "Enter your password." }
+        LoginValidation.error(email, password)?.let { throw IllegalArgumentException(it) }
         return request(BASE_URL + "/auth/login", "POST",
-            JSONObject().put("email", email).put("password", password))
+            JSONObject().put("email", email.trim()).put("password", password))
     }
 
     fun saveSession(context: Context, result: JSONObject) {
         val expires = result.optString("expiresIn", "3600").toLongOrNull() ?: 3600L
-        context.getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).edit()
-            .putString("idToken", result.getString("idToken"))
-            .putString("refreshToken", result.getString("refreshToken"))
-            .putString("uid", result.getString("localId"))
-            .putLong("tokenExpiry", System.currentTimeMillis() + expires * 1000L)
-            .apply()
+        SessionStore.save(
+            context,
+            StoredSession(
+                idToken = result.getString("idToken"),
+                refreshToken = result.getString("refreshToken"),
+                uid = result.getString("localId"),
+                expiresAtMillis = System.currentTimeMillis() + expires.coerceIn(60L, 31L * 24 * 60 * 60) * 1000L
+            )
+        )
     }
 
     fun clearSession(context: Context) {
-        context.getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).edit()
-            .remove("idToken").remove("refreshToken").remove("uid").remove("tokenExpiry").apply()
+        SessionStore.clear(context)
     }
 
     fun isSessionInvalid(error: Throwable): Boolean {
@@ -257,33 +258,28 @@ object FamilyGuardApi {
 
     private val refreshTokenLock = Any()
 
+    private val refreshTokenLock = Any()
+
     private fun rotateRefreshToken(context: Context): String {
-        val prefs = context.getSharedPreferences("familyguard_family", Context.MODE_PRIVATE)
-        // Snapshot before locking so a waiter can detect that another caller
-        // has already rotated this exact session while it was waiting.
-        val observedIdToken = prefs.getString("idToken", null)
-        val observedRefreshToken = prefs.getString("refreshToken", null)
+        val observed = SessionStore.read(context)
+            ?: throw IllegalStateException("Your secure sign-in has expired. Please sign in again.")
 
         return synchronized(refreshTokenLock) {
-            val currentIdToken = prefs.getString("idToken", null)
-            val currentRefreshToken = prefs.getString("refreshToken", null)
-            val currentExpiry = prefs.getLong("tokenExpiry", 0L)
+            val current = SessionStore.read(context)
+                ?: throw IllegalStateException("Your secure sign-in has expired. Please sign in again.")
             val now = System.currentTimeMillis()
 
-            // Another request may have completed rotation while this request
-            // waited for the lock. Reuse its fresh access token, never rotate
-            // the same one-time refresh token twice.
-            val sessionChanged = currentIdToken != observedIdToken ||
-                currentRefreshToken != observedRefreshToken
-            if (sessionChanged && !currentIdToken.isNullOrBlank() &&
-                now < currentExpiry - 30_000L) {
-                return@synchronized currentIdToken
+            // Another request may have rotated the one-time refresh token while this
+            // request waited. Reuse its fresh access token instead of rotating twice.
+            val sessionChanged = current.idToken != observed.idToken ||
+                current.refreshToken != observed.refreshToken
+            if (sessionChanged && now < current.expiresAtMillis - 30_000L) {
+                return@synchronized current.idToken
             }
 
-            val refresh = currentRefreshToken
-                ?: throw IllegalStateException("Your secure sign-in has expired. Please sign in again.")
             val result = try {
-                request(BASE_URL + "/auth/refresh", "POST", JSONObject().put("refreshToken", refresh))
+                request(BASE_URL + "/auth/refresh", "POST",
+                    JSONObject().put("refreshToken", current.refreshToken))
             } catch (error: Exception) {
                 if (isSessionInvalid(error)) clearSession(context)
                 throw error
@@ -294,10 +290,11 @@ object FamilyGuardApi {
     }
 
     fun refreshIdToken(context: Context): String {
-        val prefs = context.getSharedPreferences("familyguard_family", Context.MODE_PRIVATE)
-        val saved = prefs.getString("idToken", null)
-        val expiry = prefs.getLong("tokenExpiry", 0L)
-        if (!saved.isNullOrBlank() && System.currentTimeMillis() < expiry - 30_000L) return saved
+        val session = SessionStore.read(context)
+            ?: throw IllegalStateException("Your secure sign-in has expired. Please sign in again.")
+        if (session.idToken.isNotBlank() && System.currentTimeMillis() < session.expiresAtMillis - 30_000L) {
+            return session.idToken
+        }
         return rotateRefreshToken(context)
     }
 
