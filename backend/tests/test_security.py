@@ -655,18 +655,20 @@ def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
     main, client = api
     _, user, headers = register(client)
     uid = user["localId"]
-    now = __import__("time").time()
+    # Use a fixed epoch so DB setup and assertions share the exact same clock.
+    # Keep both timestamps comfortably outside the 3-day trial boundary; this
+    # avoids wall-clock drift and is timezone-independent for SQLite/PostgreSQL.
+    now = 2_000_000_000.0
 
-    # Simulate a previously approved 30-day entitlement whose expiry is in the past.
-    # Backdate account creation too, so the separate 3-day trial cannot mask expiry.
+    # Simulate an expired 30-day entitlement and an account well beyond its trial.
     with main.db() as conn:
-        conn.execute("UPDATE users SET created=? WHERE uid=?", (now - main.TRIAL_SECONDS - 60, uid))
+        conn.execute("UPDATE users SET created=? WHERE uid=?", (now - main.TRIAL_SECONDS - 24 * 60 * 60, uid))
         conn.execute("DELETE FROM entitlements WHERE uid=?", (uid,))
         conn.execute(
             """INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated,expires_at)
                VALUES(?,?,?,?,?,?,?)""",
             (uid, "verified_active", "princecircle_upi_manual_1999", "30-days",
-             "upi:expired-regression", now - 31 * 24 * 60 * 60, now - 1),
+             "upi:expired-regression", now - 31 * 24 * 60 * 60, now - 24 * 60 * 60),
         )
         created = conn.execute("SELECT created FROM users WHERE uid=?", (uid,)).fetchone()["created"]
         expiry = conn.execute("SELECT expires_at FROM entitlements WHERE uid=?", (uid,)).fetchone()["expires_at"]
