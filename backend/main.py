@@ -1,4 +1,4 @@
-"""Self-contained Golden Prince API using SQLite, scrypt passwords and signed JWTs.
+"""Self-contained PrinceCircle API using SQLite, scrypt passwords and signed JWTs.
 Location sharing is opt-in, visible, time-limited and revocable.
 """
 from __future__ import annotations
@@ -59,7 +59,7 @@ if not os.getenv("RENDER_DISK_PATH") and not Path("/var/data").exists():
 if DB_KIND=="sqlite":
     Path(DB_PATH).parent.mkdir(parents=True,exist_ok=True)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
-app=FastAPI(title="Golden Prince API",version="3.0.0")
+app=FastAPI(title="PrinceCircle API",version="3.0.0")
 
 class RefreshIn(BaseModel):
     refreshToken: str=Field(min_length=20,max_length=256)
@@ -1059,8 +1059,8 @@ def upi_payment_config():
     upi_id=os.getenv("ADMIN_UPI_ID","").strip()
     if not upi_id or "@" not in upi_id:
         return {"enabled":False,"amount":199900,"currency":"INR","message":"UPI payment is not configured. No payment should be sent."}
-    payee=os.getenv("ADMIN_UPI_NAME","FamilyGuard").strip()[:60]
-    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=1999.00&cu=INR&tn="+quote("FamilyGuard Premium 30 days",safe="")
+    payee=os.getenv("ADMIN_UPI_NAME","PrinceCircle").strip()[:60]
+    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=1999.00&cu=INR&tn="+quote("PrinceCircle Premium 30 days",safe="")
     return {"enabled":True,"upiId":upi_id,"payeeName":payee,"amount":199900,"currency":"INR","upiUri":uri,"mode":"manual_review"}
 
 @app.post("/payment/submit-utr")
@@ -1112,7 +1112,7 @@ def admin_approve_utr(payment_id:str,payload:AdminReview,_:str=Depends(require_a
         expires=now+30*24*60*60
         c.execute("""INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated,expires_at) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(uid) DO UPDATE SET status='verified_active',product_id=excluded.product_id,base_plan_id=excluded.base_plan_id,token_hash=excluded.token_hash,updated=excluded.updated,expires_at=excluded.expires_at""",
-        (row["uid"],"verified_active","familyguard_upi_manual_999","30-days","upi:"+row["utr"],now,expires))
+        (row["uid"],"verified_active","princecircle_upi_manual_1999","30-days","upi:"+row["utr"],now,expires))
     telegram_notify("✅ FamilyGuard: UTR approved\nAmount: ₹1999\nUTR: "+row["utr"]+"\nAccount: "+row["email"]+"\nPremium: Active for 30 days")
     return {"approved":True,"message":"UPI payment approved. Premium enabled for 30 days."}
 
@@ -1134,7 +1134,7 @@ def admin_download_backup(_:str=Depends(require_admin)):
 
 @app.get("/app/latest-version")
 def latest_app_version():
-    return {"versionName":os.getenv("APP_VERSION_NAME","1.3.4"),"versionCode":int(os.getenv("APP_VERSION_CODE","9")),"minimumVersionCode":int(os.getenv("APP_MINIMUM_VERSION_CODE","5")),"apkUrl":os.getenv("APP_APK_URL","https://github.com/princeofworld/PrinceHacker/releases/latest/download/Golden Prince-release-signed.apk"),"releaseNotes":"Golden Prince update. Review the changes before installing.","forceUpdate":False}
+    return {"versionName":os.getenv("APP_VERSION_NAME","1.3.4"),"versionCode":int(os.getenv("APP_VERSION_CODE","9")),"minimumVersionCode":int(os.getenv("APP_MINIMUM_VERSION_CODE","5")),"apkUrl":os.getenv("APP_APK_URL","https://github.com/princeofworld/PrinceHacker/releases/latest/download/PrinceCircle-release-signed.apk"),"releaseNotes":"PrinceCircle update. Review the changes before installing.","forceUpdate":False}
 
 @app.delete("/account-data")
 def delete_account_data(uid:str=Depends(current_uid)):
@@ -1155,7 +1155,7 @@ def delete_account_data(uid:str=Depends(current_uid)):
         c.execute("DELETE FROM users WHERE uid=?",(uid,))
     return {"deleted":True,"billingManagedBy":"manual_upi","note":"Direct UPI payments are one-time and do not create recurring mandates."}
 @app.get("/api")
-def root(): return {"service":"FamilyGuard API","docs":"/docs","health":"/health"}
+def root(): return {"service":"PrinceCircle API","docs":"/docs","health":"/health"}
 
 
 @app.get("/PRIVACY_POLICY.md",include_in_schema=False)
