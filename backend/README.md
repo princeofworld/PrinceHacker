@@ -4,7 +4,7 @@ Self-contained FastAPI backend. No Firebase project, Firebase API key, or Fireba
 
 ## Payment mode
 
-The active payment mode is one-time ₹1999 UPI with manual Admin verification. Legacy Razorpay recurring checkout, verification and webhook routes are disabled by default and require the explicit `RAZORPAY_ENABLED=true` flag plus provider credentials.
+The active payment mode is ₹1,999 per month via UPI, with each 30-day period activated only after manual Admin verification. New accounts receive a 3-day trial; UPI is not an automatic recurring mandate. Legacy Razorpay recurring checkout, verification and webhook routes are disabled by default and require the explicit `RAZORPAY_ENABLED=true` flag plus provider credentials.
 
 ## Render
 - Root directory: `backend`
