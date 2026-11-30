@@ -685,3 +685,66 @@ def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
     profile = client.get("/account/profile", headers=headers).json()
     assert profile["plan"] == "free"
     assert profile["premium"] is False
+
+def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(api, monkeypatch):
+    import json
+    import time
+
+    main, client = api
+    monkeypatch.setenv("METERED_DOMAIN", "princecircle-test.metered.live")
+    monkeypatch.setenv("METERED_SECRET_KEY", "test-secret")
+    _, _, headers = register(client)
+    device_id = "device-" + uuid.uuid4().hex[:18]
+    registered = client.post("/devices/register", headers=headers, json={
+        "deviceId": device_id, "deviceName": "Sharing test phone", "platform": "android"
+    })
+    assert registered.status_code == 200, registered.text
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = json.dumps(payload).encode()
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, _limit=None):
+            return self.payload
+
+    def fake_urlopen(request, timeout=12):
+        if "/turn/credential?" in request.full_url:
+            return FakeResponse({"apiKey": "temporary-test-key"})
+        if "/turn/credentials?" in request.full_url:
+            return FakeResponse([{"urls": ["turn:princecircle-test.metered.live"], "username": "temporary-user", "credential": "temporary-pass"}])
+        raise AssertionError("Unexpected Metered endpoint")
+
+    monkeypatch.setattr(main.urllib.request, "urlopen", fake_urlopen)
+    started_at = time.time()
+    first = client.post("/api/webrtc/sessions", headers=headers, json={
+        "deviceId": device_id, "consentAccepted": True
+    })
+    assert first.status_code == 200, first.text
+    assert 55 <= first.json()["expiresAt"] - started_at <= 60
+
+    second = client.post("/api/webrtc/sessions", headers=headers, json={
+        "deviceId": device_id, "consentAccepted": True
+    })
+    assert second.status_code == 429
+    assert "24 hours" in second.json()["detail"]
+
+
+def test_live_sharing_requires_premium_after_trial(api, monkeypatch):
+    main, client = api
+    monkeypatch.setenv("METERED_DOMAIN", "princecircle-test.metered.live")
+    monkeypatch.setenv("METERED_SECRET_KEY", "test-secret")
+    _, user, headers = register(client)
+    device_id = "device-" + uuid.uuid4().hex[:18]
+    assert client.post("/devices/register", headers=headers, json={
+        "deviceId": device_id, "deviceName": "Free plan phone", "platform": "android"
+    }).status_code == 200
+    with main.db() as conn:
+        conn.execute("UPDATE users SET created=? WHERE uid=?", (time.time() - main.TRIAL_SECONDS - 60, user["localId"]))
+    denied = client.post("/api/webrtc/sessions", headers=headers, json={
+        "deviceId": device_id, "consentAccepted": True
+    })
+    assert denied.status_code == 402
+
