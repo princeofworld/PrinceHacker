@@ -1,60 +1,85 @@
 const API = window.location.origin;
 
-export async function api(path, options = {}) {
+function authHeaders(extra = {}) {
   const token = localStorage.getItem("fg_token") || "";
+  return { ...(token ? { Authorization: "Bearer " + token } : {}), ...extra };
+}
+async function request(path, options = {}) {
   const response = await fetch(API + path, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(options.headers || {})
-    }
+    headers: authHeaders({ ...(options.body instanceof Blob ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) })
   });
-  const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    localStorage.removeItem("fg_token");
-    localStorage.removeItem("fg_refresh");
-    throw new Error("Session expired");
-  }
-  if (!response.ok) throw new Error(data.detail || data.message || "Request failed");
+  const type = response.headers.get("content-type") || "";
+  const data = type.includes("application/json") ? await response.json().catch(() => ({})) : await response.blob();
+  if (response.status === 401) throw new Error("Please sign in again to refresh dashboard data.");
+  if (!response.ok) throw new Error(data.detail || data.message || "Request failed (" + response.status + ")");
   return data;
 }
-
+export const api = (path, options = {}) => request(path, options);
 export async function loadDashboardData(fallback) {
-  try {
-    const [profile, deviceResponse, media] = await Promise.all([
-      api("/api/profile"),
-      api("/devices"),
-      api("/api/media").catch(() => ({ items: [] }))
-    ]);
-    const device = deviceResponse.devices?.[0];
-    if (!device) return { ...fallback, profile: { ...fallback.profile, ...profile } };
-    return {
-      ...fallback,
-      profile: { ...fallback.profile, ...profile },
-      device: {
-        ...fallback.device,
-        id: device.deviceId,
-        name: device.deviceName || fallback.device.name,
-        model: device.model || device.platform || fallback.device.model,
-        online: Boolean(device.online),
-        batteryPercent: device.batteryPercent ?? null,
-        lastSync: device.summary_last_synced_at ? new Date(Number(device.summary_last_synced_at) * 1000).toISOString() : fallback.device.lastSync
-      },
-      metrics: {
-        ...fallback.metrics,
-        callsToday: device.today_calls_count ?? fallback.metrics.callsToday,
-        talkTimeMinutes: Math.floor((device.today_calls_duration_sec || 0) / 60),
-        contactsCount: device.contacts_count ?? fallback.metrics.contactsCount,
-        screenTimeMinutes: device.screen_time_minutes ?? fallback.metrics.screenTimeMinutes,
-        appsCount: Array.isArray(device.installed_apps) ? device.installed_apps.length : fallback.metrics.appsCount,
-        sharedPhotosCount: Array.isArray(media.items) ? media.items.length : fallback.metrics.sharedPhotosCount
-      },
-      photos: Array.isArray(media.items) && media.items.length ? media.items.map((item, index) => ({
-        id: item.id || String(index), label: item.name || "Shared photo", tone: "from-sky-500 to-indigo-600", date: "Synced"
-      })) : fallback.photos
-    };
-  } catch {
-    return fallback;
-  }
+  const [profile, billing, deviceResponse, media] = await Promise.all([
+    request("/api/profile"), request("/billing/status"), request("/devices"), request("/api/media").catch(() => ({ items: [] }))
+  ]);
+  const devices = Array.isArray(deviceResponse.devices) ? deviceResponse.devices : [];
+  const raw = devices[0] || null;
+  const device = raw ? {
+    ...fallback.device,
+    id: raw.deviceId, name: raw.deviceName || "Family device", model: raw.platform || "Android",
+    online: Boolean(raw.online), batteryPercent: raw.batteryPercent,
+    lastSync: raw.summary_last_synced_at ? new Date(Number(raw.summary_last_synced_at) * 1000).toISOString() : null,
+    lastSeen: raw.lastSeen ? new Date(Number(raw.lastSeen) * 1000).toISOString() : null,
+    storageUsedGb: null, storageTotalGb: null,
+    location: raw.location || null,
+    permissions: {
+      location: Boolean(raw.location_granted), usage: Boolean(raw.usage_granted),
+      calls: Boolean(raw.calls_granted), contacts: Boolean(raw.contacts_granted),
+      apps: Boolean(raw.apps_sync_enabled), callsSummary: Boolean(raw.calls_contacts_sync_enabled)
+    },
+    installedApps: Array.isArray(raw.installed_apps) ? raw.installed_apps : [],
+    screenTimeMinutes: Number(raw.screen_time_minutes || 0),
+    smsStatus: raw.sms_safety_status || "not_enabled"
+  } : { ...fallback.device, online: false, lastSync: null, permissions: {} };
+  const items = Array.isArray(media.items) ? media.items : [];
+  const metrics = raw ? {
+    ...fallback.metrics,
+    callsToday: raw.calls_contacts_sync_enabled ? Number(raw.today_calls_count || 0) : null,
+    smsToday: raw.calls_contacts_sync_enabled ? Number(raw.sms_today_count || 0) : null,
+    talkTimeMinutes: raw.calls_contacts_sync_enabled ? Math.floor(Number(raw.today_calls_duration_sec || 0) / 60) : null,
+    contactsCount: raw.calls_contacts_sync_enabled ? Number(raw.contacts_count || 0) : null,
+    screenTimeMinutes: raw.apps_sync_enabled ? Number(raw.screen_time_minutes || 0) : null,
+    appsCount: raw.apps_sync_enabled ? Number(raw.installed_apps_count ?? raw.installed_apps?.length ?? 0) : null,
+    sharedPhotosCount: items.length
+  } : fallback.metrics;
+  const appUsage = device.installedApps.map((entry, index) => ({
+    name: typeof entry === "string" ? entry : (entry?.name || "App"),
+    minutes: Number(entry?.minutes || 0), color: ["violet", "blue", "green", "amber"][index % 4]
+  }));
+  return {
+    ...fallback,
+    profile: { ...fallback.profile, ...profile, plan: billing.plan || "free", trialDaysRemaining: billing.trial?.active ? Math.ceil((billing.trial.secondsRemaining || 0) / 86400) : 0 },
+    device, devices, metrics, appUsage: appUsage.length ? appUsage : fallback.appUsage,
+    photos: items.map(item => ({
+      id: item.id, label: item.filename || "Shared photo", date: item.createdAt ? new Date(Number(item.createdAt) * 1000).toLocaleDateString() : "Synced",
+      mimeType: item.mimeType, deviceId: item.deviceId, url: API + "/api/media/" + encodeURIComponent(item.id)
+    })),
+    location: device.location ? {
+      latitude: Number(device.location.latitude), longitude: Number(device.location.longitude),
+      label: "Latest shared location", updated: device.location.capturedAt ? new Date(Number(device.location.capturedAt) * 1000).toLocaleString() : "Recently"
+    } : fallback.location,
+    billing, isLiveData: true
+  };
+}
+export async function loadLocationHistory(deviceId) {
+  return request("/api/devices/" + encodeURIComponent(deviceId) + "/locations?limit=50");
+}
+export async function sendRemoteCommand(deviceId, kind, message) {
+  return request("/api/devices/" + encodeURIComponent(deviceId) + "/commands", {
+    method: "POST", body: JSON.stringify({ kind, message, ttlSeconds: 120 })
+  });
+}
+export async function loadSmsSummary(deviceId) {
+  return request("/api/devices/" + encodeURIComponent(deviceId) + "/sms-summary");
+}
+export async function loadMediaBlob(mediaId) {
+  return request("/api/media/" + encodeURIComponent(mediaId));
 }
