@@ -199,7 +199,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS locations(family_id TEXT NOT NULL,uid TEXT NOT NULL,lat REAL NOT NULL,lon REAL NOT NULL,accuracy REAL,captured REAL NOT NULL,battery INTEGER,PRIMARY KEY(family_id,uid),FOREIGN KEY(family_id,uid) REFERENCES members(family_id,uid) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS devices(device_id TEXT PRIMARY KEY,uid TEXT NOT NULL,device_name TEXT NOT NULL,platform TEXT NOT NULL,created REAL NOT NULL,last_seen REAL NOT NULL,battery INTEGER,lat REAL,lon REAL,accuracy REAL,captured REAL,location_updated_at REAL,installed_apps TEXT NOT NULL DEFAULT '[]',screen_time_minutes INTEGER NOT NULL DEFAULT 0,today_calls_count INTEGER NOT NULL DEFAULT 0,today_calls_duration_sec INTEGER NOT NULL DEFAULT 0,contacts_count INTEGER NOT NULL DEFAULT 0,location_granted INTEGER NOT NULL DEFAULT 0,usage_granted INTEGER NOT NULL DEFAULT 0,calls_granted INTEGER NOT NULL DEFAULT 0,contacts_granted INTEGER NOT NULL DEFAULT 0,apps_sync_enabled INTEGER NOT NULL DEFAULT 0,calls_contacts_sync_enabled INTEGER NOT NULL DEFAULT 0,summary_last_synced_at REAL,FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE);
         CREATE INDEX IF NOT EXISTS idx_devices_uid_last_seen ON devices(uid,last_seen);
-        CREATE TABLE IF NOT EXISTS entitlements(uid TEXT PRIMARY KEY,status TEXT NOT NULL,product_id TEXT,base_plan_id TEXT,token_hash TEXT,updated REAL NOT NULL,FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE);
+        CREATE TABLE IF NOT EXISTS entitlements(uid TEXT PRIMARY KEY,status TEXT NOT NULL,product_id TEXT,base_plan_id TEXT,token_hash TEXT,updated REAL NOT NULL,expires_at DOUBLE PRECISION,FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS app_meta(k TEXT PRIMARY KEY,v TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS payment_subscriptions(subscription_id TEXT PRIMARY KEY,uid TEXT NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,updated REAL NOT NULL,FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS utr_payments(id TEXT PRIMARY KEY,uid TEXT NOT NULL,utr TEXT NOT NULL UNIQUE,amount_paise INTEGER NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,reviewed REAL,review_note TEXT,FOREIGN KEY(uid) REFERENCES users(uid) ON DELETE CASCADE);
@@ -236,7 +236,11 @@ def init_db():
         columns={r["name"] for r in c.execute("PRAGMA table_info(locations)").fetchall()}
         if "battery" not in columns: c.execute("ALTER TABLE locations ADD COLUMN battery INTEGER")
         entitlement_columns={r["name"] for r in c.execute("PRAGMA table_info(entitlements)").fetchall()}
-        if "expires_at" not in entitlement_columns: c.execute("ALTER TABLE entitlements ADD COLUMN expires_at REAL")
+        if "expires_at" not in entitlement_columns: c.execute("ALTER TABLE entitlements ADD COLUMN expires_at DOUBLE PRECISION")
+        # PostgreSQL REAL is float4 and loses minute-level precision for epoch timestamps.
+        # Keep Premium expiry comparisons precise on existing and new deployments.
+        if DB_KIND=="postgresql":
+            c.execute("ALTER TABLE entitlements ALTER COLUMN expires_at TYPE DOUBLE PRECISION USING expires_at::double precision")
         row=c.execute("SELECT v FROM app_meta WHERE k='jwt_secret'").fetchone()
         if not row: c.execute("INSERT INTO app_meta VALUES('jwt_secret',?)",(secrets.token_urlsafe(48),))
 init_db()
