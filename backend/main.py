@@ -778,7 +778,7 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
             rows=c.execute("""SELECT d.*,u.email,1 AS consent,d.uid AS member_uid
                 FROM devices d JOIN users u ON u.uid=d.uid
                 WHERE d.uid=? ORDER BY d.last_seen DESC""",(uid,)).fetchall()
-        device_consents={r["device_id"]:_meta_json(c,"device_consent:"+uid+":"+r["device_id"],{"location":False,"battery":False,"summaries":False,"sms_summary":False}) for r in rows}
+        device_consents={r["device_id"]:_meta_json(c,"device_consent:"+uid+":"+r["device_id"],{"location":False,"battery":False,"summaries":False,"sms_summary":False}) for r in rows} if not familyId else {}
     result=[]
     for r in rows:
         consent=bool(r["consent"])
