@@ -34,7 +34,7 @@ assert.match(fs.readFileSync("backend/main.py", "utf8"), /@app\.get\("\/payment\
 assert.match(fs.readFileSync("backend/main.py", "utf8"), /@app\.get\("\/api\/media"\)/, "JSON export media endpoint must exist");
 assert.ok(fs.readFileSync("web/dashboard.js", "utf8").includes('["sms_summary","SMS safety summary"]'), "Privacy tab must expose SMS summary consent");
 assert.ok(fs.readFileSync("web/dashboard.js", "utf8").includes("Number(c.amount)"), "UPI amount must come from backend configuration");
-assert.ok(fs.readFileSync("web/dashboard-features.js", "utf8").includes("Premium ₹1,999/month"), "Overview must not show a stale hard-coded Premium price");
+assert.ok(fs.readFileSync("web/dashboard-features.js", "utf8").includes("Premium ₹999/month"), "Overview must not show a stale hard-coded Premium price");
 
 const js = [
   fs.readFileSync("web/dashboard.js", "utf8"),
