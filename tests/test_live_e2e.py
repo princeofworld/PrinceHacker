@@ -45,6 +45,7 @@ def test_live_familyguard_end_to_end():
     health = request("GET", "/health", expected={200}).json()
     assert health.get("status") == "ok", health
     assert health.get("databaseConnected") is True, health
+    assert health.get("service") == "PrinceCircle API", health
 
     # Browser entry points must serve HTML on the deployed Render service.
     for path in ("/", "/login", "/dashboard", "/admin"):
