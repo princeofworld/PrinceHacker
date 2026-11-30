@@ -208,15 +208,23 @@ class FamilyLocationService : Service(), LocationListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun sharingNotification(): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun sharingNotification(): Notification {
+        val stopIntent = PendingIntent.getService(
+            this,
+            4104,
+            Intent(this, FamilyLocationService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("FamilyGuard location sharing is on")
+            .setContentTitle("PrinceCircle location sharing is on")
             .setContentText("Sharing with your opted-in family. This session stops automatically after 10 minutes.")
             .setContentIntent(appPendingIntent())
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "Stop sharing", stopIntent)
             .build()
+    }
 
     private fun statusNotification(message: String): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
