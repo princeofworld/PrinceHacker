@@ -73,13 +73,13 @@ def test_live_familyguard_end_to_end():
 
     dashboard_html = request("GET", "/dashboard", expected={200}).text
     assert '<div id="root"></div>' in dashboard_html, "React dashboard root is missing from the deployed page"
-    bundle_match = re.search(r'<script[^>]+src="([^"]+\\.js)"', dashboard_html)
+    bundle_match = re.search(r'<script[^>]+src="([^"]+\.js)"', dashboard_html)
     assert bundle_match, "React dashboard production JavaScript bundle is not linked"
     dashboard_bundle = request("GET", bundle_match.group(1), expected={200}).text
     for feature in (
         "Welcome to PrinceCircle", "CALLS TODAY", "SMS TODAY", "Screen Sharing",
         "Live Sharing", "Remote Alert", "3-DAY FREE TRIAL", "Photos",
-        "Installed Apps", "Location History", "Export Data",
+        "INSTALLED APPS", "RECENT LOCATION HISTORY", "Export Data",
     ):
         assert feature in dashboard_bundle, f"React dashboard bundle is missing: {feature}"
 
