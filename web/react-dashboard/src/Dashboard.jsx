@@ -54,7 +54,7 @@ export default function Dashboard(){
   {icon:Mic,label:"Live Audio",value:"Not active",color:"red",detail:"No live audio session",tab:"Surveillance"},
   {icon:AppWindow,label:"Installed Apps",value:m.appsCount==null?"—":count(m.appsCount),color:"green",detail:"App inventory and usage",tab:"Apps"}
  ];
- const photoItems=data.photos.filter(p=>p.url);
+ const photoItems=data.photos;
  return <div className="app-shell">
   <header className="mobile-header"><button className="menu-btn" onClick={()=>setMenu(!menu)} aria-label="Open navigation"><Menu/></button><Brand/><span className={d.online?"online-dot":"offline-dot"}/></header>
   <aside className={menu?"sidebar open":"sidebar"}><Brand/><p className="nav-caption">FAMILY WORKSPACE</p>{nav.map(([n,Icon])=><button key={n} className={tab===n?"nav-link active":"nav-link"} onClick={()=>go(n)}><Icon size={16}/>{n}</button>)}<div className="sidebar-note"><ShieldCheck size={18}/> Family safety overview</div></aside>
@@ -84,6 +84,6 @@ export default function Dashboard(){
     <footer className="footer"><Brand/><span>{notice}</span></footer>
    </div>
   </main>
-  {selectedPhoto&&<div className="modal-backdrop" onClick={()=>setSelectedPhoto(null)}><div className="photo-modal" onClick={e=>e.stopPropagation()}><button onClick={()=>setSelectedPhoto(null)}><X/></button><img src={selectedPhoto.preview||photoUrls[selectedPhoto.id]} alt={selectedPhoto.label}/><b>{selectedPhoto.label}</b></div></div>}
+  {selectedPhoto&&<div className="modal-backdrop" onClick={()=>setSelectedPhoto(null)}><div className="photo-modal" onClick={e=>e.stopPropagation()}><button onClick={()=>setSelectedPhoto(null)}><X/></button>{selectedPhoto.preview||photoUrls[selectedPhoto.id]?<img src={selectedPhoto.preview||photoUrls[selectedPhoto.id]} alt={selectedPhoto.label}/>:<div className="photo-modal-placeholder"><ImageIcon size={42}/></div>}<b>{selectedPhoto.label}</b></div></div>}
  </div>
 }
