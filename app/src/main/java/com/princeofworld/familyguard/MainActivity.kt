@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
     private var premium by mutableStateOf(false)
     private var billingReady by mutableStateOf(false)
     private var billingMessage by mutableStateOf("Sign in to check your PrinceCircle plan.")
-    private var premiumPriceLabel by mutableStateOf("₹999 / month")
+    private var premiumPriceLabel by mutableStateOf("₹1,999 / month")
     private val verificationExecutor = Executors.newSingleThreadExecutor()
     private val commandPollHandler = Handler(Looper.getMainLooper())
     private val commandPollRunnable = object : Runnable {
@@ -1010,7 +1010,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPremiumCheckout() {
-        billingMessage = "Open the official website, sign in with this same account and complete the ₹999/month checkout."
+        billingMessage = "Open the official website, sign in with this same account and complete the ₹1,999/month checkout."
         openWebPage("https://princehacker.onrender.com/#pricing")
     }
 
