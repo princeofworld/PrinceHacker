@@ -56,13 +56,13 @@ class PermissionSetupUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Location").assertIsDisplayed()
-        composeRule.onNodeWithText("Notifications").assertExists()
-        composeRule.onNodeWithText("Usage Access").assertExists()
-        composeRule.onNodeWithText("Installed Apps").assertExists()
-        composeRule.onNodeWithText("Photo Gallery").assertExists()
-        composeRule.onNodeWithText("Camera").assertExists()
-        composeRule.onNodeWithText("Screen Sharing").assertExists()
-        composeRule.onNodeWithText("Calls & Contacts").assertExists()
+        composeRule.onNodeWithText("Notifications").assertIsDisplayed()
+        composeRule.onNodeWithText("Usage Access").assertIsDisplayed()
+        composeRule.onNodeWithText("Installed Apps").assertIsDisplayed()
+        composeRule.onNodeWithText("Photo Gallery").assertIsDisplayed()
+        composeRule.onNodeWithText("Camera").assertIsDisplayed()
+        composeRule.onNodeWithText("Screen Sharing").assertIsDisplayed()
+        composeRule.onNodeWithText("Calls & Contacts").assertIsDisplayed()
 
         composeRule.onAllNodesWithText("Grant").get(0).performClick()
         composeRule.runOnIdle { assertTrue(locationRequested) }
