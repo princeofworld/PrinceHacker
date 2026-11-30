@@ -75,7 +75,30 @@ jobs:
           gradle-version: "8.13"
 
       - name: Run Android JVM unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p app/build/ci-test-reports
+          attempt=1
+          max_attempts=3
+          while [[ "$attempt" -le "$max_attempts" ]]; do
+            echo "JVM test attempt $attempt/$max_attempts"
+            set +e
+            gradle --no-daemon --max-workers=2 --stacktrace :app:testDebugUnitTest 2>&1 | tee "app/build/ci-test-reports/gradle-jvm-test.log"
+            result=${PIPESTATUS[0]}
+            set -e
+            if [[ "$result" -eq 0 ]]; then
+              exit 0
+            fi
+            if grep -Eqi 'status code 429|Too Many Requests' app/build/ci-test-reports/gradle-jvm-test.log && [[ "$attempt" -lt "$max_attempts" ]]; then
+              delay=$((attempt * 30))
+              echo "Maven Central rate-limited dependency requests (HTTP 429); retrying in ${delay}s."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              continue
+            fi
+            exit "$result"
+          done
 
       - name: Package JVM test reports
         if: always()
