@@ -79,7 +79,7 @@ def test_live_familyguard_end_to_end():
     dashboard_bundle = request("GET", bundle_match.group(1), expected={200}).text
     for feature in (
         "Welcome to PrinceCircle", "CALLS TODAY", "SMS TODAY", "Screen Sharing",
-        "Live Sharing", "Remote Alert", "3-DAY FREE TRIAL", "Photos",
+        "Live Sharing", "Send family alert", "3-DAY FREE TRIAL", "Photos",
         "INSTALLED APPS", "RECENT LOCATION HISTORY", "Export Data",
     ):
         assert feature in dashboard_bundle, f"React dashboard bundle is missing: {feature}"
