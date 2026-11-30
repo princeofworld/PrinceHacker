@@ -63,7 +63,9 @@ object SessionStore {
         require(session.refreshToken.isNotBlank()) { "Missing refresh token." }
         require(session.uid.isNotBlank()) { "Missing account ID." }
         persist(context.applicationContext, session)
-        removeLegacy(context.applicationContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE))
+        check(removeLegacy(context.applicationContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE))) {
+            "Could not remove the legacy plaintext session."
+        }
     }
 
     fun clear(context: Context) = synchronized(lock) {
