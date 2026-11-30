@@ -4,14 +4,31 @@ function authHeaders(extra = {}) {
   const token = localStorage.getItem("fg_token") || "";
   return { ...(token ? { Authorization: "Bearer " + token } : {}), ...extra };
 }
-async function request(path, options = {}) {
+async function request(path, options = {}, retry = true) {
+  const refreshToken = localStorage.getItem("fg_refresh") || "";
   const response = await fetch(API + path, {
     ...options,
     headers: authHeaders({ ...(options.body instanceof Blob ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) })
   });
   const type = response.headers.get("content-type") || "";
   const data = type.includes("application/json") ? await response.json().catch(() => ({})) : await response.blob();
-  if (response.status === 401) throw new Error("Please sign in again to refresh dashboard data.");
+  if (response.status === 401 && retry && refreshToken) {
+    const renewed = await fetch(API + "/auth/refresh", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken })
+    });
+    const session = await renewed.json().catch(() => ({}));
+    if (renewed.ok && session.idToken && session.refreshToken) {
+      localStorage.setItem("fg_token", session.idToken);
+      localStorage.setItem("fg_refresh", session.refreshToken);
+      return request(path, options, false);
+    }
+  }
+  if (response.status === 401) {
+    localStorage.removeItem("fg_token"); localStorage.removeItem("fg_refresh");
+    window.location.replace("/login.html");
+    throw new Error("Your session expired. Please sign in again.");
+  }
   if (!response.ok) throw new Error(data.detail || data.message || "Request failed (" + response.status + ")");
   return data;
 }
@@ -38,7 +55,7 @@ export async function loadDashboardData(fallback) {
     installedApps: Array.isArray(raw.installed_apps) ? raw.installed_apps : [],
     screenTimeMinutes: Number(raw.screen_time_minutes || 0),
     smsStatus: raw.sms_safety_status || "not_enabled"
-  } : { ...fallback.device, online: false, lastSync: null, permissions: {} };
+  } : { ...fallback.device, id: null, online: false, lastSync: null, permissions: {} };
   const items = Array.isArray(media.items) ? media.items : [];
   const metrics = raw ? {
     ...fallback.metrics,
@@ -65,7 +82,7 @@ export async function loadDashboardData(fallback) {
     location: device.location ? {
       latitude: Number(device.location.latitude), longitude: Number(device.location.longitude),
       label: "Latest shared location", updated: device.location.capturedAt ? new Date(Number(device.location.capturedAt) * 1000).toLocaleString() : "Recently"
-    } : fallback.location,
+    } : (raw ? null : fallback.location),
     billing, isLiveData: true
   };
 }
