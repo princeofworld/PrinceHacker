@@ -20,5 +20,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "FamilyGuard"
+rootProject.name = "PrinceCircle"
 include(":app")
