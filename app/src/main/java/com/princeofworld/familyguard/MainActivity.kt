@@ -1194,7 +1194,7 @@ internal fun PermissionSetupScreen(
         ) {
             Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
             Text("Single-Screen Permission Setup", style = MaterialTheme.typography.headlineMedium)
-            Text("All eight permission categories are shown here. Each protected permission is requested separately by Android, and optional features remain OFF if you decline.")
+            Text("Review each permission separately. Already-granted permissions are marked Granted and cannot be requested again from this screen. Optional features remain OFF unless you enable them.")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Permission status", style = MaterialTheme.typography.titleLarge)
@@ -1203,6 +1203,9 @@ internal fun PermissionSetupScreen(
                         val status = permissionStatusText.lineSequence()
                             .firstOrNull { it.startsWith("$category:") }
                             ?.substringAfter(":")?.trim() ?: "Status refreshes when you return to the app"
+                        val alreadyGranted = status.startsWith("Granted") ||
+                            (category == "Notifications" && status == "Granted") ||
+                            (category == "Camera" && status == "Granted")
                         val action = when (category) {
                             "Location" -> "Grant" to onRequestLocation
                             "Notifications" -> "Grant" to onRequestNotifications
@@ -1212,6 +1215,10 @@ internal fun PermissionSetupScreen(
                             "Screen Sharing" -> "Details" to onExplainScreenSharing
                             else -> null
                         }
+                        val permissionAlreadyGranted = when (category) {
+                            "Location", "Notifications", "Usage Access", "Camera" -> alreadyGranted
+                            else -> false
+                        }
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -1220,9 +1227,9 @@ internal fun PermissionSetupScreen(
                             }
                             if (action != null) OutlinedButton(
                                 onClick = action.second,
-                                enabled = consentAccepted,
+                                enabled = consentAccepted && !permissionAlreadyGranted,
                                 modifier = Modifier.testTag("grant_button_${category.uppercase().replace(" ", "_")}")
-                            ) { Text(action.first) }
+                            ) { Text(if (permissionAlreadyGranted) "Granted" else action.first) }
                         }
                     }
                     Divider()
@@ -1511,7 +1518,7 @@ private fun GoldenPrinceDashboard(
                             Text("Permissions & Privacy", style = MaterialTheme.typography.titleLarge)
                             Text("Grant each Android permission in sequence. Android will show its own prompt or Settings screen; location sharing stays off until you separately enable consent and start a session.")
                             Text(permissionStatusText, style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = onSetupPermissions, modifier = Modifier.fillMaxWidth()) { Text("GRANT ALL PERMISSIONS") }
+                            Button(onClick = onSetupPermissions, modifier = Modifier.fillMaxWidth()) { Text("REVIEW PERMISSIONS") }
                         }
                     }
                 }
