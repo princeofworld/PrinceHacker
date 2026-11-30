@@ -55,7 +55,7 @@ export async function loadDashboardData(fallback) {
     installedApps: Array.isArray(raw.installed_apps) ? raw.installed_apps : [],
     screenTimeMinutes: Number(raw.screen_time_minutes || 0),
     smsStatus: raw.sms_safety_status || "not_enabled"
-  } : { ...fallback.device, id: null, online: false, lastSync: null, permissions: {} };
+  } : { id: null, name: "No device connected", model: "Android device", online: false, batteryPercent: null, lastSync: null, lastSeen: null, location: null, permissions: {}, installedApps: [], screenTimeMinutes: null, smsStatus: "not_enabled" };
   const items = Array.isArray(media.items) ? media.items : [];
   const metrics = raw ? {
     ...fallback.metrics,
@@ -66,7 +66,7 @@ export async function loadDashboardData(fallback) {
     screenTimeMinutes: raw.apps_sync_enabled ? Number(raw.screen_time_minutes || 0) : null,
     appsCount: raw.apps_sync_enabled ? Number(raw.installed_apps_count ?? raw.installed_apps?.length ?? 0) : null,
     sharedPhotosCount: items.length
-  } : fallback.metrics;
+  } : { callsToday: null, smsToday: null, talkTimeMinutes: null, contactsCount: null, screenTimeMinutes: null, sharedPhotosCount: items.length, appsCount: null };
   const appUsage = device.installedApps.map((entry, index) => ({
     name: typeof entry === "string" ? entry : (entry?.name || "App"),
     minutes: Number(entry?.minutes || 0), color: ["violet", "blue", "green", "amber"][index % 4]
@@ -74,7 +74,7 @@ export async function loadDashboardData(fallback) {
   return {
     ...fallback,
     profile: { ...fallback.profile, ...profile, plan: billing.plan || "free", trialDaysRemaining: billing.trial?.active ? Math.ceil((billing.trial.secondsRemaining || 0) / 86400) : 0 },
-    device, devices, metrics, appUsage: appUsage.length ? appUsage : fallback.appUsage,
+    device, devices, metrics, appUsage,
     photos: items.map(item => ({
       id: item.id, label: item.filename || "Shared photo", date: item.createdAt ? new Date(Number(item.createdAt) * 1000).toLocaleDateString() : "Synced",
       mimeType: item.mimeType, deviceId: item.deviceId, url: API + "/api/media/" + encodeURIComponent(item.id)
@@ -82,7 +82,7 @@ export async function loadDashboardData(fallback) {
     location: device.location ? {
       latitude: Number(device.location.latitude), longitude: Number(device.location.longitude),
       label: "Latest shared location", updated: device.location.capturedAt ? new Date(Number(device.location.capturedAt) * 1000).toLocaleString() : "Recently"
-    } : (raw ? null : fallback.location),
+    } : null,
     billing, isLiveData: true
   };
 }
