@@ -429,7 +429,7 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
     _, _, owner_headers = register(client)
     device_id = "device-" + uuid.uuid4().hex[:18]
     assert client.post("/devices/register", headers=owner_headers, json={
-        "deviceId": device_id, "deviceName": "Summary test phone", "platform": "android"
+        "deviceId": device_id, "deviceName": "Summary test phone", "deviceModel": "Pixel test", "platform": "android"
     }).status_code == 200
     assert client.post("/api/privacy/consent", headers=owner_headers, json={"deviceId":device_id,"summaries":True,"battery":True}).status_code == 200
     payload = {
@@ -439,6 +439,8 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
         "today_calls_duration_sec": 360,
         "contacts_count": 83,
         "battery_percent": 76,
+        "storage_used_bytes": 12884901888,
+        "storage_total_bytes": 68719476736,
         "location_granted": True,
         "usage_granted": True,
         "calls_granted": True,
@@ -448,6 +450,9 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
     }
     updated = client.post(f"/api/devices/{device_id}/summary", headers=owner_headers, json=payload)
     assert updated.status_code == 200, updated.text
+    invalid_storage = dict(payload, storage_used_bytes=68719476737)
+    rejected_storage = client.post(f"/api/devices/{device_id}/summary", headers=owner_headers, json=invalid_storage)
+    assert rejected_storage.status_code == 422
     listed = client.get("/devices", headers=owner_headers)
     assert listed.status_code == 200
     device = next(item for item in listed.json()["devices"] if item["deviceId"] == device_id)
@@ -457,6 +462,11 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
     assert device["today_calls_duration_sec"] == 360
     assert device["contacts_count"] == 83
     assert device["batteryPercent"] == 76
+    assert device["deviceModel"] == "Pixel test"
+    assert device["storageUsedBytes"] == 12884901888
+    assert device["storageTotalBytes"] == 68719476736
+    assert device["sms_summary_enabled"] is False
+    assert device["sms_today_count"] is None
     assert device["location_granted"] is True
     assert device["usage_granted"] is True
     assert device["calls_granted"] is True
@@ -569,9 +579,13 @@ def test_summary_upload_blocked_and_cleared_after_consent_off(api):
     device_id = "device-" + uuid.uuid4().hex[:18]
     assert client.post("/devices/register", headers=headers, json={"deviceId":device_id,"deviceName":"Phone","platform":"android"}).status_code == 200
     assert client.post("/api/privacy/consent", headers=headers, json={"deviceId":device_id,"summaries":True}).status_code == 200
-    payload={"installed_apps":["Calendar"],"screen_time_minutes":20,"today_calls_count":1,"today_calls_duration_sec":30,"contacts_count":5}
+    payload={"installed_apps":["Calendar"],"screen_time_minutes":20,"today_calls_count":1,"today_calls_duration_sec":30,"contacts_count":5,"storage_used_bytes":1024,"storage_total_bytes":4096}
     assert client.post(f"/api/devices/{device_id}/summary", headers=headers, json=payload).status_code == 200
+    before_revoke = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert before_revoke["storageUsedBytes"] == 1024
     assert client.post("/api/privacy/consent", headers=headers, json={"deviceId":device_id,"summaries":False}).status_code == 200
+    after_revoke = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert after_revoke["storageUsedBytes"] is None and after_revoke["storageTotalBytes"] is None
     assert client.post(f"/api/devices/{device_id}/summary", headers=headers, json=payload).status_code == 403
     with main.db() as c:
         row=c.execute("SELECT installed_apps,screen_time_minutes,today_calls_count FROM devices WHERE device_id=?",(device_id,)).fetchone()
@@ -613,12 +627,18 @@ def test_sms_summary_consent_can_be_enabled_and_revoked_and_blocks_upload(api):
         "sms_today_count": 7, "sms_safety_status": "review"
     })
     assert uploaded.status_code == 200, uploaded.text
+    shared_device = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert shared_device["sms_summary_enabled"] is True
+    assert shared_device["sms_today_count"] == 7
 
     revoked = client.post("/api/privacy/consent", headers=headers, json={
         "deviceId": device_id, "sms_summary": False
     })
     assert revoked.status_code == 200, revoked.text
     assert revoked.json()["sms_summary"] is False
+    hidden_device = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert hidden_device["sms_summary_enabled"] is False
+    assert hidden_device["sms_today_count"] is None
     blocked = client.post(f"/api/devices/{device_id}/sms-summary", headers=headers, json={
         "sms_today_count": 8, "sms_safety_status": "safe"
     })

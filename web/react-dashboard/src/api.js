@@ -64,7 +64,7 @@ export async function loadDashboardData(fallback) {
   const metrics = raw ? {
     ...fallback.metrics,
     callsToday: raw.calls_contacts_sync_enabled ? Number(raw.today_calls_count || 0) : null,
-    smsToday: raw.calls_contacts_sync_enabled ? Number(raw.sms_today_count || 0) : null,
+    smsToday: raw.sms_summary_enabled ? Number(raw.sms_today_count || 0) : null,
     talkTimeMinutes: raw.calls_contacts_sync_enabled ? Math.floor(Number(raw.today_calls_duration_sec || 0) / 60) : null,
     contactsCount: raw.calls_contacts_sync_enabled ? Number(raw.contacts_count || 0) : null,
     screenTimeMinutes: raw.apps_sync_enabled ? Number(raw.screen_time_minutes || 0) : null,

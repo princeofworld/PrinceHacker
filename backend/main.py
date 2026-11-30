@@ -107,6 +107,7 @@ class LocationUpdate(BaseModel):
 class DeviceRegister(BaseModel):
     deviceId: str=Field(min_length=16,max_length=80)
     deviceName: str=Field(min_length=1,max_length=100)
+    deviceModel: Optional[str]=Field(default=None,min_length=1,max_length=100)
     platform: str=Field(default="android",min_length=1,max_length=30)
     batteryPercent: Optional[int]=Field(default=None,ge=0,le=100)
 
@@ -132,6 +133,8 @@ class DeviceSummaryUpdate(BaseModel):
     today_calls_duration_sec: int=Field(default=0,ge=0,le=86400)
     contacts_count: int=Field(default=0,ge=0,le=100000)
     battery_percent: Optional[int]=Field(default=None,ge=0,le=100)
+    storage_used_bytes: Optional[int]=Field(default=None,ge=0,le=1000000000000000)
+    storage_total_bytes: Optional[int]=Field(default=None,ge=0,le=1000000000000000)
     location_granted: bool=False
     usage_granted: bool=False
     calls_granted: bool=False
@@ -224,6 +227,11 @@ def init_db():
         if "access_token_hash" not in refresh_columns:
             c.execute("ALTER TABLE refresh_sessions ADD COLUMN access_token_hash TEXT")
         device_columns={r["name"] for r in c.execute("PRAGMA table_info(devices)").fetchall()}
+        device_metadata_columns={"device_model":"TEXT","storage_used_bytes":"BIGINT","storage_total_bytes":"BIGINT"}
+        for column,definition in device_metadata_columns.items():
+            if column not in device_columns:
+                c.execute(f"ALTER TABLE devices ADD COLUMN {column} {definition}")
+                device_columns.add(column)
         if "location_updated_at" not in device_columns: c.execute("ALTER TABLE devices ADD COLUMN location_updated_at REAL")
         # Add every dashboard telemetry field to pre-existing installations.
         # Keep this additive and idempotent: never rebuild or truncate user tables.
@@ -598,7 +606,7 @@ def update_api_privacy_consent(payload:DeviceConsentUpdate,uid:str=Depends(curre
         if not updated["battery"]:
             c.execute("UPDATE devices SET battery=NULL WHERE device_id=? AND uid=?",(payload.deviceId,uid))
         if not updated["summaries"]:
-            c.execute("UPDATE devices SET installed_apps='[]',installed_apps_count=0,screen_time_minutes=0,today_calls_count=0,today_calls_duration_sec=0,contacts_count=0,summary_last_synced_at=NULL WHERE device_id=? AND uid=?",(payload.deviceId,uid))
+            c.execute("UPDATE devices SET installed_apps='[]',installed_apps_count=0,screen_time_minutes=0,today_calls_count=0,today_calls_duration_sec=0,contacts_count=0,storage_used_bytes=NULL,storage_total_bytes=NULL,summary_last_synced_at=NULL WHERE device_id=? AND uid=?",(payload.deviceId,uid))
         if not updated["sms_summary"]:
             c.execute("UPDATE devices SET sms_today_count=0,sms_safety_status='not_enabled' WHERE device_id=? AND uid=?",(payload.deviceId,uid))
     return {"deviceId":payload.deviceId,**updated}
@@ -691,11 +699,11 @@ def register_device(payload:DeviceRegister,uid:str=Depends(current_uid)):
         if existing and existing["uid"]!=uid:
             raise HTTPException(409,"This device ID is already registered to another account.")
         if existing:
-            c.execute("UPDATE devices SET device_name=?,platform=?,last_seen=?,battery=COALESCE(?,battery) WHERE device_id=? AND uid=?",
-                (payload.deviceName.strip(),payload.platform.strip().lower(),now,payload.batteryPercent if consent.get("battery") else None,payload.deviceId,uid))
+            c.execute("UPDATE devices SET device_name=?,device_model=COALESCE(?,device_model),platform=?,last_seen=?,battery=COALESCE(?,battery) WHERE device_id=? AND uid=?",
+                (payload.deviceName.strip(),payload.deviceModel.strip() if payload.deviceModel else None,payload.platform.strip().lower(),now,payload.batteryPercent if consent.get("battery") else None,payload.deviceId,uid))
         else:
-            c.execute("INSERT INTO devices(device_id,uid,device_name,platform,created,last_seen,battery) VALUES(?,?,?,?,?,?,?)",
-                (payload.deviceId,uid,payload.deviceName.strip(),payload.platform.strip().lower(),now,now,payload.batteryPercent if consent.get("battery") else None))
+            c.execute("INSERT INTO devices(device_id,uid,device_name,device_model,platform,created,last_seen,battery) VALUES(?,?,?,?,?,?,?,?)",
+                (payload.deviceId,uid,payload.deviceName.strip(),payload.deviceModel.strip() if payload.deviceModel else None,payload.platform.strip().lower(),now,now,payload.batteryPercent if consent.get("battery") else None))
     return {"registered":True,"deviceId":payload.deviceId,"lastSeen":now}
 
 @app.post("/api/device/apps")
@@ -734,13 +742,15 @@ def update_device_summary(device_id:str,payload:DeviceSummaryUpdate,uid:str=Depe
             apps.append(item)
         if len(apps)>100:
             raise HTTPException(422,"At most 100 installed apps are allowed.")
+    if payload.storage_used_bytes is not None and payload.storage_total_bytes is not None and payload.storage_used_bytes>payload.storage_total_bytes:
+        raise HTTPException(422,"Storage used bytes cannot exceed total storage bytes.")
     with db() as c:
         consent=_device_consent(c,uid,device_id)
         if not consent.get("summaries"):
             raise HTTPException(403,"Device summary upload is disabled by this device's owner.")
         synced_at=time.time()
         c.execute("""UPDATE devices SET installed_apps=?,installed_apps_count=?,screen_time_minutes=?,today_calls_count=?,
-            today_calls_duration_sec=?,contacts_count=?,battery=COALESCE(?,battery),location_granted=?,usage_granted=?,
+            today_calls_duration_sec=?,contacts_count=?,battery=COALESCE(?,battery),storage_used_bytes=?,storage_total_bytes=?,location_granted=?,usage_granted=?,
             calls_granted=?,contacts_granted=?,apps_sync_enabled=?,calls_contacts_sync_enabled=?,
             summary_last_synced_at=?,last_seen=? WHERE device_id=? AND uid=?""",
             (json.dumps(list(dict.fromkeys(apps)),ensure_ascii=False) if payload.apps_sync_enabled else "[]",
@@ -750,6 +760,7 @@ def update_device_summary(device_id:str,payload:DeviceSummaryUpdate,uid:str=Depe
              payload.today_calls_duration_sec if payload.calls_contacts_sync_enabled else 0,
              payload.contacts_count if payload.calls_contacts_sync_enabled else 0,
              payload.battery_percent if consent.get("battery") else None,
+             payload.storage_used_bytes,payload.storage_total_bytes,
              int(payload.location_granted),int(payload.usage_granted),int(payload.calls_granted),int(payload.contacts_granted),
              int(payload.apps_sync_enabled),int(payload.calls_contacts_sync_enabled),synced_at,synced_at,device_id,uid))
     return {"updated":True,"deviceId":device_id}
@@ -767,12 +778,14 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
             rows=c.execute("""SELECT d.*,u.email,1 AS consent,d.uid AS member_uid
                 FROM devices d JOIN users u ON u.uid=d.uid
                 WHERE d.uid=? ORDER BY d.last_seen DESC""",(uid,)).fetchall()
+        device_consents={r["device_id"]:_meta_json(c,"device_consent:"+uid+":"+r["device_id"],{"location":False,"battery":False,"summaries":False,"sms_summary":False}) for r in rows} if not familyId else {}
     result=[]
     for r in rows:
         consent=bool(r["consent"])
+        device_consent=device_consents.get(r["device_id"],{}) if not familyId else {}
         if familyId and not consent:
             continue
-        item={"deviceId":r["device_id"],"deviceName":r["device_name"],"platform":r["platform"],
+        item={"deviceId":r["device_id"],"deviceName":r["device_name"],"deviceModel":r["device_model"],"platform":r["platform"],
             "uid":r["member_uid"],"email":r["email"],"lastSeen":r["last_seen"],
             "online":r["last_seen"]>=now-180,"batteryPercent":r["battery"],
             "locationConsent":consent if familyId else None,
@@ -784,7 +797,8 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
                 if not isinstance(app_labels,list): app_labels=[]
             except (TypeError,ValueError):
                 app_labels=[]
-            item.update({"installed_apps":app_labels,"installed_apps_count":r["installed_apps_count"] or 0,
+            item.update({"storageUsedBytes":r["storage_used_bytes"] if device_consent.get("summaries") else None,"storageTotalBytes":r["storage_total_bytes"] if device_consent.get("summaries") else None,
+                "installed_apps":app_labels,"installed_apps_count":r["installed_apps_count"] or 0,
                 "screen_time_minutes":r["screen_time_minutes"] or 0,
                 "today_calls_count":r["today_calls_count"] or 0,
                 "today_calls_duration_sec":r["today_calls_duration_sec"] or 0,
@@ -794,8 +808,9 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
                 "apps_sync_enabled":bool(r["apps_sync_enabled"]),
                 "calls_contacts_sync_enabled":bool(r["calls_contacts_sync_enabled"]),
                 "summary_last_synced_at":r["summary_last_synced_at"],
-                "sms_today_count":r["sms_today_count"] or 0,
-                "sms_safety_status":r["sms_safety_status"] or "not_enabled"})
+                "sms_summary_enabled":bool(device_consent.get("sms_summary")),
+                 "sms_today_count":(r["sms_today_count"] or 0) if device_consent.get("sms_summary") else None,
+                "sms_safety_status":(r["sms_safety_status"] or "not_enabled") if device_consent.get("sms_summary") else "not_enabled"})
         if (not familyId or consent) and r["lat"] is not None and r["lon"] is not None:
             item["location"]={"latitude":r["lat"],"longitude":r["lon"],
                 "accuracyMeters":r["accuracy"],"capturedAt":r["captured"],
