@@ -1324,7 +1324,10 @@ private fun LoginScreen(
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Image(painter = painterResource(R.drawable.princecircle_logo), contentDescription = "PrinceCircle crown logo", modifier = Modifier.size(56.dp), contentScale = ContentScale.Fit)
-                        Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Prince", style = MaterialTheme.typography.headlineLarge)
+                            Text("7842374273", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
             Spacer(Modifier.height(8.dp))
             Text("Sign in with the account created on the official website.")
@@ -1430,7 +1433,13 @@ private fun GoldenPrinceDashboard(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Image(painter = painterResource(R.drawable.princecircle_logo), contentDescription = "Prince crown logo", modifier = Modifier.size(42.dp), contentScale = ContentScale.Fit)
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("Prince", style = MaterialTheme.typography.headlineLarge)
+                            Text("7842374273", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     TextButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰ Menu") }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
