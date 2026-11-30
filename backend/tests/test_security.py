@@ -579,9 +579,13 @@ def test_summary_upload_blocked_and_cleared_after_consent_off(api):
     device_id = "device-" + uuid.uuid4().hex[:18]
     assert client.post("/devices/register", headers=headers, json={"deviceId":device_id,"deviceName":"Phone","platform":"android"}).status_code == 200
     assert client.post("/api/privacy/consent", headers=headers, json={"deviceId":device_id,"summaries":True}).status_code == 200
-    payload={"installed_apps":["Calendar"],"screen_time_minutes":20,"today_calls_count":1,"today_calls_duration_sec":30,"contacts_count":5}
+    payload={"installed_apps":["Calendar"],"screen_time_minutes":20,"today_calls_count":1,"today_calls_duration_sec":30,"contacts_count":5,"storage_used_bytes":1024,"storage_total_bytes":4096}
     assert client.post(f"/api/devices/{device_id}/summary", headers=headers, json=payload).status_code == 200
+    before_revoke = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert before_revoke["storageUsedBytes"] == 1024
     assert client.post("/api/privacy/consent", headers=headers, json={"deviceId":device_id,"summaries":False}).status_code == 200
+    after_revoke = next(item for item in client.get("/devices", headers=headers).json()["devices"] if item["deviceId"] == device_id)
+    assert after_revoke["storageUsedBytes"] is None and after_revoke["storageTotalBytes"] is None
     assert client.post(f"/api/devices/{device_id}/summary", headers=headers, json=payload).status_code == 403
     with main.db() as c:
         row=c.execute("SELECT installed_apps,screen_time_minutes,today_calls_count FROM devices WHERE device_id=?",(device_id,)).fetchone()
