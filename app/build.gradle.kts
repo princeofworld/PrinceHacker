@@ -67,6 +67,15 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric fetches its Android runtime outside Gradle's dependency
+            // repositories. Use the configured Maven Central mirror to avoid
+            // intermittent repo1.maven.org rate limits in CI.
+            systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2"
+            )
+        }
     }
 }
 
