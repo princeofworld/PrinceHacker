@@ -1005,7 +1005,7 @@ class MainActivity : ComponentActivity() {
         val apps = if (installedAppsSync) "Sync ON; Usage Access required" else "Visible to app; sync OFF"
         val photos = "No broad gallery permission; selected items only"
         val screen = "Android confirmation required for each session"
-        permissionStatusText = "Location: $location\\nNotifications: $notifications\\nUsage Access: $usage\\nInstalled Apps: $apps\\nPhoto Gallery: $photos\\nCamera: $camera\\nScreen Sharing: $screen\\nCalls & Contacts: $calls\\nBackground location: Not requested; sharing uses a user-started foreground service."
+        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera: $camera\nScreen Sharing: $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
     }
 
     private fun openPremiumCheckout() {
