@@ -258,7 +258,6 @@ object FamilyGuardApi {
 
     private val refreshTokenLock = Any()
 
-    private val refreshTokenLock = Any()
 
     private fun rotateRefreshToken(context: Context): String {
         val observed = SessionStore.read(context)
