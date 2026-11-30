@@ -39,3 +39,24 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build production bundle
         run: npm run build
+      - name: Verify Render dashboard entry and asset paths
+        run: |
+          cp dist/index.html ../dashboard.html
+          grep -q '<div id="root"></div>' ../dashboard.html
+          grep -q '/react-dashboard/dist/assets/' ../dashboard.html
+
+  backend-regression:
+    name: Backend security and API regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend and test dependencies
+        run: python -m pip install -r backend/requirements.txt pytest httpx
+      - name: Run backend security and API regression tests
+        run: pytest backend/tests/test_security.py -q

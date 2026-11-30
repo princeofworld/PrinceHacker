@@ -18,7 +18,7 @@
    api("/api/profile"),api("/billing/status"),deviceData(),api("/api/media").catch(()=>({items:[]}))
   ]);
   $("fg-overview-account").textContent=(profile.name||profile.email||"Signed-in account")+" · "+(profile.email||"");
-  $("fg-overview-plan").textContent="Plan: "+(billing.plan||billing.status||"Free")+" · Premium ₹999/month";
+  $("fg-overview-plan").textContent="Plan: "+(billing.plan||billing.status||"Free")+" · Premium ₹1,999/month";
   $("fg-overview-devices").textContent=devices.length+" registered device(s) · "+devices.filter(x=>x.online).length+" online · "+devices.filter(x=>!x.online).length+" offline";
   const enabled=devices.filter(x=>x.apps_sync_enabled||x.location_granted).length;
   $("fg-overview-consent").textContent=enabled+" device(s) report enabled app/usage or location permissions. Consent controls remain available in the Privacy section below.";
@@ -37,7 +37,7 @@
   const talkSeconds=sumWhen("today_calls_duration_sec","calls_contacts_sync_enabled");
   const contactsCount=sumWhen("contacts_count","calls_contacts_sync_enabled");
   const cards=[
-   ["☎","Calls Summary", callsCount+" calls","Aggregate count only · shown when call-summary sync is ON",callsCount||devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
+   ["☎","Calls & SMS", callsCount+" calls · "+smsCount+" SMS","Aggregate counts only · shown when summary sync is ON",callsCount||smsCount||devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
    ["◷","Total Talk Time",duration(talkSeconds),"Today · shown when call-summary sync is ON",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],
    ["●","Call Recordings","Not collected","Private call audio is never captured","off"],
    ["♙","Contacts",contactsCount+" contacts","Count only · no names or numbers",devices.some(d=>d.calls_contacts_sync_enabled)?"neutral":"off"],

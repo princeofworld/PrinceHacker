@@ -34,18 +34,22 @@ async function request(path, options = {}, retry = true) {
 }
 export const api = (path, options = {}) => request(path, options);
 export async function loadDashboardData(fallback) {
-  const [profile, billing, deviceResponse, media] = await Promise.all([
-    request("/api/profile"), request("/billing/status"), request("/devices"), request("/api/media").catch(() => ({ items: [] }))
+  const [profile, billing, deviceResponse, media, upiConfig, paymentResponse] = await Promise.all([
+    request("/api/profile"), request("/billing/status"), request("/devices"),
+    request("/api/media").catch(() => ({ items: [] })),
+    request("/payment/upi-config").catch(() => ({ enabled: false, amount: 199900, currency: "INR" })),
+    request("/payment/my-utr").catch(() => ({ payments: [] }))
   ]);
   const devices = Array.isArray(deviceResponse.devices) ? deviceResponse.devices : [];
   const raw = devices[0] || null;
   const device = raw ? {
     ...fallback.device,
-    id: raw.deviceId, name: raw.deviceName || "Family device", model: raw.platform || "Android",
+    id: raw.deviceId, name: raw.deviceName || "Family device", model: raw.deviceModel || raw.model || raw.platform || "Android",
     online: Boolean(raw.online), batteryPercent: raw.batteryPercent,
     lastSync: raw.summary_last_synced_at ? new Date(Number(raw.summary_last_synced_at) * 1000).toISOString() : null,
     lastSeen: raw.lastSeen ? new Date(Number(raw.lastSeen) * 1000).toISOString() : null,
-    storageUsedGb: null, storageTotalGb: null,
+    storageUsedGb: raw.storageUsedBytes == null ? null : Number(raw.storageUsedBytes) / (1024 ** 3),
+    storageTotalGb: raw.storageTotalBytes == null ? null : Number(raw.storageTotalBytes) / (1024 ** 3),
     location: raw.location || null,
     permissions: {
       location: Boolean(raw.location_granted), usage: Boolean(raw.usage_granted),
@@ -83,7 +87,7 @@ export async function loadDashboardData(fallback) {
       latitude: Number(device.location.latitude), longitude: Number(device.location.longitude),
       label: "Latest shared location", updated: device.location.capturedAt ? new Date(Number(device.location.capturedAt) * 1000).toLocaleString() : "Recently"
     } : null,
-    billing, isLiveData: true
+    billing, upiConfig, myPayments: Array.isArray(paymentResponse.payments) ? paymentResponse.payments : [], isLiveData: true
   };
 }
 export async function loadLocationHistory(deviceId) {
