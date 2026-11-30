@@ -119,7 +119,7 @@ def test_live_familyguard_end_to_end():
         assert "plan" in billing or "status" in billing, billing
         billing_config = request("GET", "/billing/config", token=token, expected={200}).json()
         assert billing_config.get("amount") == 199900, billing_config
-        assert billing_config.get("displayPrice") == "₹1999 / 30 days", billing_config
+        assert billing_config.get("displayPrice") == "₹1,999 / 30 days", billing_config
         upi = request("GET", "/payment/upi-config", token=token, expected={200}).json()
         assert upi.get("enabled") is True, "UPI is not configured: set ADMIN_UPI_ID on Render"
         assert upi.get("amount") == 199900, upi
