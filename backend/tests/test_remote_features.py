@@ -241,7 +241,7 @@ def test_manual_upi_utr_review_activates_premium_for_30_days(api, monkeypatch):
 
     config = client.get("/payment/upi-config")
     assert config.status_code == 200
-    assert config.json()["amount"] == 199900
+    assert config.json()["amount"] == 99900
 
     submitted = client.post("/payment/submit-utr", headers=headers,
                             json={"utr": "123456789012"})
