@@ -42,6 +42,7 @@ object FamilyGuardApi {
         post(context, "/devices/register", JSONObject()
             .put("deviceId", deviceId)
             .put("deviceName", if (name.isBlank()) "Android device" else name)
+            .put("deviceModel", android.os.Build.MODEL.take(100))
             .put("platform", "android")
             .put("batteryPercent", JSONObject.NULL))
         val consent = getDeviceConsent(context, deviceId)
@@ -161,6 +162,8 @@ object FamilyGuardApi {
             .put("apps_sync_enabled", consent.getBoolean("installed_apps_sync", false))
             .put("calls_contacts_sync_enabled", consent.getBoolean("calls_contacts_sync", false))
             .put("battery_percent", summary.opt("battery_percent") ?: JSONObject.NULL)
+            .put("storage_used_bytes", summary.opt("storage_used_bytes") ?: JSONObject.NULL)
+            .put("storage_total_bytes", summary.opt("storage_total_bytes") ?: JSONObject.NULL)
         if (appsEnabled) {
             safe.put("installed_apps_count", summary.optInt("installed_apps_count", 0).coerceIn(0, 10000))
             val source = summary.optJSONArray("installed_apps") ?: org.json.JSONArray()
