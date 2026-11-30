@@ -712,7 +712,7 @@ def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(a
 
     calls = []
     def fake_urlopen(request, timeout=12):
-        calls.append(request.full_url)
+        calls.append(request.full_url if hasattr(request, "full_url") else str(request))
         if len(calls) == 1:
             return FakeResponse({"apiKey": "temporary-test-key"})
         if len(calls) == 2:
