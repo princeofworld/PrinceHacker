@@ -36,21 +36,23 @@ jobs:
             if [[ "${health_code}" == "200" ]]; then
               root_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/" || true)
               login_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/login" || true)
-              dashboard_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/dashboard" || true)
+              dashboard_code=$(curl -sS -L -o /tmp/fg-dashboard.html -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/dashboard" || true)
+              dashboard_ready=false
+              if [[ "${dashboard_code}" == "200" ]] && grep -q 'name="princecircle-dashboard" content="react-production"' /tmp/fg-dashboard.html && grep -q '<div id="root"></div>' /tmp/fg-dashboard.html; then dashboard_ready=true; fi
               admin_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/admin" || true)
               admin_slash_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/admin/" || true)
               api_code=$(curl -sS -L -o /tmp/fg-api.json -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/api" || true)
               if [[ "${api_code}" == "200" ]] && grep -q '"service":"PrinceCircle API"' /tmp/fg-api.json; then api_ready=true; fi
             fi
-            echo "Attempt ${attempt}/16: health=${health_code} api=${api_code} api_ready=${api_ready} root=${root_code} login=${login_code} dashboard=${dashboard_code} admin=${admin_code} admin_slash=${admin_slash_code}"
-            if [[ "${health_code}" == "200" && "${api_ready}" == "true" && "${root_code}" == "200" && "${login_code}" == "200" && "${dashboard_code}" == "200" && "${admin_code}" == "200" && "${admin_slash_code}" == "200" ]]; then
+            echo "Attempt ${attempt}/16: health=${health_code} api=${api_code} api_ready=${api_ready} root=${root_code} login=${login_code} dashboard=${dashboard_code} dashboard_ready=${dashboard_ready} admin=${admin_code} admin_slash=${admin_slash_code}"
+            if [[ "${health_code}" == "200" && "${api_ready}" == "true" && "${root_code}" == "200" && "${login_code}" == "200" && "${dashboard_code}" == "200" && "${dashboard_ready}" == "true" && "${admin_code}" == "200" && "${admin_slash_code}" == "200" ]]; then
               ready=true
               break
             fi
             if [[ "${attempt}" -lt 16 ]]; then sleep 15; fi
           done
           if [[ "${ready}" != "true" ]]; then
-            echo "Render health or one or more public routes did not become ready within 30 minutes."
+            echo "Render health or one or more public routes did not become ready within 30 minutes. React dashboard marker must be present."
             echo "Last health response:"
             cat /tmp/fg-health.json || true
             exit 1
