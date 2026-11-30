@@ -218,3 +218,23 @@ jobs:
             adb shell input keyevent 82 || true
             adb devices -l
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+
+      - name: Capture emulator logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p app/build/outputs/logs
+          adb logcat -d -v threadtime > app/build/outputs/logs/emulator-logcat.txt || true
+          adb shell dumpsys activity activities > app/build/outputs/logs/activity-state.txt || true
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrinceCircle-Android-Instrumentation-Reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            app/build/outputs/logs/
+          if-no-files-found: warn
+          retention-days: 14
