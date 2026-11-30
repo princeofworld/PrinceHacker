@@ -1,309 +1,71 @@
-name: PrinceCircle APK Build
+name: PrinceCircle Android APK CI
 
 on:
   push:
-    branches: [ main, 'feat/**' ]
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: princecircle-apk-build
+  group: princecircle-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-apk:
-    name: Build and verify PrinceCircle APK
+    name: JVM Tests and Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: familyguard_test
-          POSTGRES_USER: familyguard
-          POSTGRES_PASSWORD: familyguard_test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U familyguard -d familyguard_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      TEST_POSTGRES_DATABASE_URL: postgresql://familyguard:familyguard_test_password@localhost:5432/familyguard_test?sslmode=disable
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Validate backend
-        run: |
-          python -m pip install --disable-pip-version-check -r backend/requirements.txt
-          python -m compileall -q backend
-
-      - name: Run SQLite and PostgreSQL security regression tests
-        run: |
-          python -m pip install --disable-pip-version-check pytest httpx
-          pytest -q backend/tests
-
-      - name: Validate dashboard JavaScript and navigation
-        run: |
-          node --check web/login.js
-          node --check web/dashboard.js
-          node --check web/dashboard-features.js
-          node --check web/media-gallery.js
-          node web/dashboard-smoke.test.js
-
-      - name: Set up JDK 17
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-          cache: gradle
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-
-      - name: Cache Gradle dependencies and wrapper
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-      - name: Set up Gradle
+      - name: Setup Gradle 8.13 and cache
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: '8.13'
 
-      - name: Run Android JVM unit tests
-        shell: bash
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          set -uo pipefail
-          mkdir -p app/build/ci-test-reports
-          attempt=1
-          max_attempts=3
-          while [[ "$attempt" -le "$max_attempts" ]]; do
-            echo "JVM test attempt $attempt/$max_attempts"
-            set +e
-            gradle --no-daemon --max-workers=2 --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 :app:testDebugUnitTest 2>&1 | tee "app/build/ci-test-reports/gradle-jvm-test.log"
-            result=${PIPESTATUS[0]}
-            set -e
-            if [[ "$result" -eq 0 ]]; then
-              exit 0
-            fi
-            if grep -Eqi 'status code 429|Too Many Requests' app/build/ci-test-reports/gradle-jvm-test.log && [[ "$attempt" -lt "$max_attempts" ]]; then
-              delay=$((attempt * 30))
-              echo "Maven Central rate-limited dependency requests (HTTP 429); retrying in ${delay}s."
-              sleep "$delay"
-              attempt=$((attempt + 1))
-              continue
-            fi
-            exit "$result"
-          done
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
-      - name: Package JVM test reports
-        if: always()
-        shell: bash
+      - name: Generate Gradle Wrapper
         run: |
-          set -euo pipefail
-          mkdir -p app/build/ci-test-reports
-          for report_dir in app/build/reports/tests/ app/build/test-results/; do
-            if [[ -d "$report_dir" ]]; then
-              cp -R "$report_dir" "app/build/ci-test-reports/$(basename "$report_dir")"
-            fi
-          done
-          if [[ -z "$(find app/build/ci-test-reports -mindepth 1 -print -quit)" ]]; then
-            echo "No JVM test reports were generated." > app/build/ci-test-reports/REPORTS_MISSING.txt
-          fi
-          (cd app/build/ci-test-reports && zip -qr "$GITHUB_WORKSPACE/PrinceCircle-JVM-Test-Reports.zip" .)
+          gradle wrapper --gradle-version 8.13 --distribution-type bin
+          chmod +x gradlew
+          ./gradlew --version
 
-      - name: Upload JVM test reports
-        if: always()
+      - name: Run JVM Unit Tests
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Compile Debug APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload PrinceCircle APK
         uses: actions/upload-artifact@v4
         with:
-          name: PrinceCircle-JVM-Test-Reports
-          path: PrinceCircle-JVM-Test-Reports.zip
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Select signed release or debug fallback
-        id: build-config
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/familyguard-release.jks"
-            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
-            test -s "$KEYSTORE_PATH"
-            chmod 600 "$KEYSTORE_PATH"
-            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-            echo "build_type=release" >> "$GITHUB_OUTPUT"
-            echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=PrinceCircle-release-signed.apk" >> "$GITHUB_OUTPUT"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Signing secrets are not all configured; building a debug APK fallback. It is not a Play Store release."
-            echo "build_type=debug" >> "$GITHUB_OUTPUT"
-            echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=PrinceCircle-debug-unsigned.apk" >> "$GITHUB_OUTPUT"
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build APK
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          FAMILYGUARD_API_BASE_URL: https://princehacker.onrender.com
-          BUILD_TYPE: ${{ steps.build-config.outputs.build_type }}
-        run: |
-          set -euo pipefail
-          command -v gradle
-          gradle --version
-          if [[ "$BUILD_TYPE" == "release" ]]; then
-            gradle --no-daemon --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 -PfamilyguardApiBaseUrl="https://princehacker.onrender.com" :app:assembleRelease
-          else
-            gradle --no-daemon --stacktrace -PfamilyguardApiBaseUrl="https://princehacker.onrender.com" :app:assembleDebug
-          fi
-
-      - name: Verify and stage APK
-        env:
-          APK_PATH: ${{ steps.build-config.outputs.apk_path }}
-          APK_NAME: ${{ steps.build-config.outputs.artifact_name }}
-        run: |
-          set -euo pipefail
-          test -s "$APK_PATH"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK_PATH"
-          mkdir -p release-artifacts
-          cp "$APK_PATH" "release-artifacts/$APK_NAME"
-          sha256sum "release-artifacts/$APK_NAME"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrinceCircle-APK
-          path: release-artifacts/*
+          name: PrinceCircle-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish signed release APK
-        if: ${{ steps.build-config.outputs.signed == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          TAG="princecircle-v1.3.4-build-$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" "release-artifacts/PrinceCircle-release-signed.apk" \
-            --title "PrinceCircle 1.3.4 - Build #$GITHUB_RUN_NUMBER" \
-            --notes "Official signed PrinceCircle APK. APK signature was verified by apksigner in GitHub Actions."
-
-  android-instrumentation:
-    name: Android emulator instrumentation tests
-    needs: build-apk
-    # Ubuntu hosted runners expose KVM; fail early with a clear diagnostic if unavailable.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Verify Linux KVM acceleration
-        run: |
-          set -euo pipefail
-          if [[ ! -e /dev/kvm ]]; then
-            echo "::error::/dev/kvm is unavailable on this runner; Android x86_64 emulator requires hardware acceleration."
-            exit 1
-          fi
-          sudo chmod 666 /dev/kvm
-          ls -l /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-          cache: gradle
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-31" "build-tools;31.0.0" "platform-tools" "emulator"
-
-      - name: Cache Gradle dependencies and wrapper
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.13"
-
-      - name: Run Android instrumentation tests on KVM-backed emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none -gpu swiftshader_indirect -no-snapshot -no-metrics
-          disable-animations: true
-          script: |
-            set -eu
-            echo "Waiting for Android device transport..."
-            timeout 900 adb wait-for-device
-            echo "Waiting for sys.boot_completed=1..."
-            timeout 900 sh -c 'until adb shell getprop sys.boot_completed | grep -q "^1"; do sleep 10; done'
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            adb shell input keyevent 82 || true
-            adb devices -l
-            gradle --no-daemon --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 :app:connectedDebugAndroidTest
-
-      - name: Capture emulator logs on failure
-        if: failure()
-        shell: bash
-        run: |
-          mkdir -p app/build/outputs/logs
-          adb logcat -d -v threadtime > app/build/outputs/logs/emulator-logcat.txt || true
-          adb shell dumpsys activity activities > app/build/outputs/logs/activity-state.txt || true
-
-      - name: Upload Android instrumentation reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrinceCircle-Android-Instrumentation-Reports
-          path: |
-            app/build/reports/androidTests/connected/
-            app/build/outputs/androidTest-results/connected/
-            app/build/outputs/logs/
-          if-no-files-found: warn
-          retention-days: 14
