@@ -32,16 +32,18 @@ jobs:
           ready=false
           for attempt in $(seq 1 16); do
             health_code=$(curl -sS -L -o /tmp/fg-health.json -w '%{http_code}' --connect-timeout 10 --max-time 90 "${BASE_URL}/health" || true)
-            root_code="000"; login_code="000"; dashboard_code="000"; admin_code="000"; admin_slash_code="000"
+            root_code="000"; login_code="000"; dashboard_code="000"; admin_code="000"; admin_slash_code="000"; api_code="000"; api_ready=false
             if [[ "${health_code}" == "200" ]]; then
               root_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/" || true)
               login_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/login" || true)
               dashboard_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/dashboard" || true)
               admin_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/admin" || true)
               admin_slash_code=$(curl -sS -L -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/admin/" || true)
+              api_code=$(curl -sS -L -o /tmp/fg-api.json -w '%{http_code}' --connect-timeout 5 --max-time 25 "${BASE_URL}/api" || true)
+              if [[ "${api_code}" == "200" ]] && grep -q '"service":"PrinceCircle API"' /tmp/fg-api.json; then api_ready=true; fi
             fi
-            echo "Attempt ${attempt}/16: health=${health_code} root=${root_code} login=${login_code} dashboard=${dashboard_code} admin=${admin_code} admin_slash=${admin_slash_code}"
-            if [[ "${health_code}" == "200" && "${root_code}" == "200" && "${login_code}" == "200" && "${dashboard_code}" == "200" && "${admin_code}" == "200" && "${admin_slash_code}" == "200" ]]; then
+            echo "Attempt ${attempt}/16: health=${health_code} api=${api_code} api_ready=${api_ready} root=${root_code} login=${login_code} dashboard=${dashboard_code} admin=${admin_code} admin_slash=${admin_slash_code}"
+            if [[ "${health_code}" == "200" && "${api_ready}" == "true" && "${root_code}" == "200" && "${login_code}" == "200" && "${dashboard_code}" == "200" && "${admin_code}" == "200" && "${admin_slash_code}" == "200" ]]; then
               ready=true
               break
             fi
