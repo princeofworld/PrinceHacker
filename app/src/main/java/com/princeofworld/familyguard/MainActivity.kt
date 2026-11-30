@@ -1166,7 +1166,7 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun PermissionSetupScreen(
+internal fun PermissionSetupScreen(
     consentAccepted: Boolean,
     permissionStatusText: String,
     permissionSetupComplete: Boolean,
@@ -1192,8 +1192,8 @@ private fun PermissionSetupScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
-            Text("One-Time Permission Setup", style = MaterialTheme.typography.headlineMedium)
-            Text("All seven requested permission categories are shown on this one screen. Android may still display its own system prompt or Settings page for each protected permission.")
+            Text("Single-Screen Permission Setup", style = MaterialTheme.typography.headlineMedium)
+            Text("All eight permission categories are shown here. Each protected permission is requested separately by Android, and optional features remain OFF if you decline.")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Permission status", style = MaterialTheme.typography.titleLarge)
