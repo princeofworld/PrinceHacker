@@ -14,5 +14,7 @@ export const mockDashboard = {
   contacts: [],
   activity: [],
   photos: [],
-  location: null
+  location: null,
+  upiConfig: { enabled: false, amount: 199900, currency: "INR" },
+  myPayments: []
 };
