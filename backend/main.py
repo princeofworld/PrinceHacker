@@ -797,7 +797,7 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
                 if not isinstance(app_labels,list): app_labels=[]
             except (TypeError,ValueError):
                 app_labels=[]
-            item.update({"storageUsedBytes":r["storage_used_bytes"],"storageTotalBytes":r["storage_total_bytes"],
+            item.update({"storageUsedBytes":r["storage_used_bytes"] if device_consent.get("summaries") else None,"storageTotalBytes":r["storage_total_bytes"] if device_consent.get("summaries") else None,
                 "installed_apps":app_labels,"installed_apps_count":r["installed_apps_count"] or 0,
                 "screen_time_minutes":r["screen_time_minutes"] or 0,
                 "today_calls_count":r["today_calls_count"] or 0,
