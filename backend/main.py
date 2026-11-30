@@ -1236,8 +1236,14 @@ def create_webrtc_session(payload:dict,uid:str=Depends(current_uid)):
     domain=os.getenv("METERED_DOMAIN","").strip().removeprefix("https://").removeprefix("http://").strip("/")
     secret_key=os.getenv("METERED_SECRET_KEY","").strip()
     if not domain or not secret_key: raise HTTPException(503,"Live sharing is not configured.")
+    now=time.time()
     with db() as c:
         _owned_device(c,uid,device_id)
+        if not premium_active(c,uid):
+            raise HTTPException(402,"Live screen sharing requires an active Premium plan or trial.")
+        recent=c.execute("SELECT 1 FROM webrtc_sessions WHERE uid=? AND created>? LIMIT 1",(uid,now-24*60*60)).fetchone()
+        if recent:
+            raise HTTPException(429,"Today's one-minute live-sharing session has already been used. Try again after 24 hours.")
         enforce_rate_limit(c,"webrtc:create:"+uid+":"+device_id,10)
     endpoint="https://"+domain+"/api/v1/turn/credential?secretKey="+quote(secret_key,safe="")
     body=json.dumps({"expiryInSeconds":3600,"label":"familyguard-"+secrets.token_hex(6)}).encode()
@@ -1250,7 +1256,7 @@ def create_webrtc_session(payload:dict,uid:str=Depends(current_uid)):
         with urllib.request.urlopen(get_url,timeout=12) as response: ice=json.loads(response.read(65536))
         if not isinstance(ice,list) or not ice: raise ValueError("Missing ICE servers")
     except Exception: raise HTTPException(502,"Could not obtain temporary ICE credentials from Metered.")
-    sid=secrets.token_urlsafe(24); now=time.time(); expires=now+600
+    sid=secrets.token_urlsafe(24); expires=now+60
     with db() as c: c.execute("INSERT INTO webrtc_sessions(id,uid,device_id,expires,created,status,ice_servers) VALUES(?,?,?,?,?,'active',?)",(sid,uid,device_id,expires,now,json.dumps(ice,separators=(",",":"))))
     return {"sessionId":sid,"expiresAt":expires,"iceServers":ice}
 
