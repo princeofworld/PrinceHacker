@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -1217,7 +1218,11 @@ internal fun PermissionSetupScreen(
                                 Text(category, style = MaterialTheme.typography.bodyMedium)
                                 Text(status, style = MaterialTheme.typography.bodySmall)
                             }
-                            if (action != null) OutlinedButton(onClick = action.second, enabled = consentAccepted) { Text(action.first) }
+                            if (action != null) OutlinedButton(
+                                onClick = action.second,
+                                enabled = consentAccepted,
+                                modifier = Modifier.testTag("grant_button_${category.uppercase().replace(" ", "_")}")
+                            ) { Text(action.first) }
                         }
                     }
                     Divider()

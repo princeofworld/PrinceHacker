@@ -2,8 +2,8 @@ package com.princeofworld.familyguard
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -65,11 +65,11 @@ class PermissionSetupUiTest {
         composeRule.onNodeWithText("Screen Sharing").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Calls & Contacts").performScrollTo().assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("Grant").get(0).performClick()
+        composeRule.onNodeWithTag("grant_button_LOCATION").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(locationRequested) }
 
-        composeRule.onAllNodesWithText("Grant").get(2).performClick()
+        composeRule.onNodeWithTag("grant_button_CAMERA").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(cameraRequested) }
     }
