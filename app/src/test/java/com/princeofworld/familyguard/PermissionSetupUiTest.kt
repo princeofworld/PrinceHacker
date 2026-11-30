@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,14 +56,14 @@ class PermissionSetupUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Location").assertIsDisplayed()
-        composeRule.onNodeWithText("Notifications").assertIsDisplayed()
-        composeRule.onNodeWithText("Usage Access").assertIsDisplayed()
-        composeRule.onNodeWithText("Installed Apps").assertIsDisplayed()
-        composeRule.onNodeWithText("Photo Gallery").assertIsDisplayed()
-        composeRule.onNodeWithText("Camera").assertIsDisplayed()
-        composeRule.onNodeWithText("Screen Sharing").assertIsDisplayed()
-        composeRule.onNodeWithText("Calls & Contacts").assertIsDisplayed()
+        composeRule.onNodeWithText("Location").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Notifications").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Usage Access").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Installed Apps").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Photo Gallery").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Camera").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Screen Sharing").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Calls & Contacts").performScrollTo().assertIsDisplayed()
 
         composeRule.onAllNodesWithText("Grant").get(0).performClick()
         composeRule.waitForIdle()
