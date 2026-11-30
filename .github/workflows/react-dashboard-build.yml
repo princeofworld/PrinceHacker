@@ -39,6 +39,11 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build production bundle
         run: npm run build
+      - name: Verify Render dashboard entry and asset paths
+        run: |
+          cp dist/index.html ../dashboard.html
+          grep -q '<div id="root"></div>' ../dashboard.html
+          grep -q '/react-dashboard/dist/assets/' ../dashboard.html
 
   backend-regression:
     name: Backend security and API regression tests
