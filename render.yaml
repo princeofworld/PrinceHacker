@@ -6,7 +6,7 @@ services:
     autoDeployTrigger: commit
     plan: free
     rootDir: .
-    buildCommand: pip install -r backend/requirements.txt
+    buildCommand: npm install --prefix web/react-dashboard --no-audit --no-fund && npm run build --prefix web/react-dashboard && cp web/react-dashboard/dist/index.html web/dashboard.html && pip install -r backend/requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
