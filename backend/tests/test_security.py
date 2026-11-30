@@ -655,10 +655,10 @@ def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
     main, client = api
     _, user, headers = register(client)
     uid = user["localId"]
-    # Use a fixed epoch so DB setup and assertions share the exact same clock.
-    # Keep both timestamps comfortably outside the 3-day trial boundary; this
-    # avoids wall-clock drift and is timezone-independent for SQLite/PostgreSQL.
-    now = 2_000_000_000.0
+    # Capture one real UTC epoch after registration, then place both persisted
+    # timestamps a full day beyond their relevant expiry boundaries. Numeric
+    # epoch values are timezone-independent in SQLite and PostgreSQL.
+    now = __import__("time").time()
 
     # Simulate an expired 30-day entitlement and an account well beyond its trial.
     with main.db() as conn:
@@ -675,12 +675,12 @@ def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
         assert float(created) < now - main.TRIAL_SECONDS
         assert float(expiry) < now
 
-    monkeypatch.setattr(main.time, "time", lambda: now)
+    # Do not monkeypatch time.time globally: auth-token expiry validation uses
+    # the same stdlib module and would incorrectly expire the freshly issued token.
     billing = client.get("/billing/status", headers=headers).json()
-    assert billing["expiresAt"] < now, billing
     assert billing["plan"] == "free", billing
     assert billing["premium"] is False
-    assert billing["expiresAt"] < now
+    assert float(billing["expiresAt"]) < __import__("time").time()
 
     profile = client.get("/account/profile", headers=headers).json()
     assert profile["plan"] == "free"
