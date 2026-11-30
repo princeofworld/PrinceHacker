@@ -37,7 +37,7 @@ export async function loadDashboardData(fallback) {
   const [profile, billing, deviceResponse, media, upiConfig, paymentResponse] = await Promise.all([
     request("/api/profile"), request("/billing/status"), request("/devices"),
     request("/api/media").catch(() => ({ items: [] })),
-    request("/payment/upi-config").catch(() => ({ enabled: false, amount: 199900, currency: "INR" })),
+    request("/payment/upi-config").catch(() => ({ enabled: false, amount: 99900, currency: "INR" })),
     request("/payment/my-utr").catch(() => ({ payments: [] }))
   ]);
   const devices = Array.isArray(deviceResponse.devices) ? deviceResponse.devices : [];
