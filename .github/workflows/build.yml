@@ -60,6 +60,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -68,6 +69,16 @@ jobs:
 
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -84,7 +95,7 @@ jobs:
           while [[ "$attempt" -le "$max_attempts" ]]; do
             echo "JVM test attempt $attempt/$max_attempts"
             set +e
-            gradle --no-daemon --max-workers=2 --stacktrace :app:testDebugUnitTest 2>&1 | tee "app/build/ci-test-reports/gradle-jvm-test.log"
+            gradle --no-daemon --max-workers=2 --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 :app:testDebugUnitTest 2>&1 | tee "app/build/ci-test-reports/gradle-jvm-test.log"
             result=${PIPESTATUS[0]}
             set -e
             if [[ "$result" -eq 0 ]]; then
@@ -166,7 +177,7 @@ jobs:
           command -v gradle
           gradle --version
           if [[ "$BUILD_TYPE" == "release" ]]; then
-            gradle --no-daemon --stacktrace -PfamilyguardApiBaseUrl="https://princehacker.onrender.com" :app:assembleRelease
+            gradle --no-daemon --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 -PfamilyguardApiBaseUrl="https://princehacker.onrender.com" :app:assembleRelease
           else
             gradle --no-daemon --stacktrace -PfamilyguardApiBaseUrl="https://princehacker.onrender.com" :app:assembleDebug
           fi
@@ -265,7 +276,7 @@ jobs:
             adb shell settings put global animator_duration_scale 0
             adb shell input keyevent 82 || true
             adb devices -l
-            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
+            gradle --no-daemon --stacktrace -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000 :app:connectedDebugAndroidTest
 
       - name: Capture emulator logs on failure
         if: failure()
