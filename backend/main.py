@@ -1197,6 +1197,9 @@ def login_page_alias():
 
 @app.get("/dashboard", include_in_schema=False)
 def dashboard_page_alias():
+    react_entry = WEB_DIR / "react-dashboard" / "dist" / "index.html"
+    if react_entry.is_file():
+        return FileResponse(react_entry, media_type="text/html")
     return FileResponse(WEB_DIR / "dashboard.html", media_type="text/html")
 
 @app.get("/admin", include_in_schema=False)
