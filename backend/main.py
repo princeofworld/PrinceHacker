@@ -1064,7 +1064,7 @@ def upi_payment_config():
     if not upi_id or "@" not in upi_id:
         return {"enabled":False,"amount":99900,"currency":"INR","message":"UPI payment is not configured. No payment should be sent."}
     payee=os.getenv("ADMIN_UPI_NAME","PrinceCircle").strip()[:60]
-    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=1999.00&cu=INR&tn="+quote("PrinceCircle Premium 30 days",safe="")
+    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=999.00&cu=INR&tn="+quote("PrinceCircle Premium 30 days",safe="")
     return {"enabled":True,"upiId":upi_id,"payeeName":payee,"amount":99900,"currency":"INR","upiUri":uri,"mode":"manual_review"}
 
 @app.post("/payment/submit-utr")
