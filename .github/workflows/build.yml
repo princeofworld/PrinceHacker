@@ -159,11 +159,23 @@ jobs:
   android-instrumentation:
     name: Android emulator instrumentation tests
     needs: build-apk
-    runs-on: ubuntu-latest
+    # Ubuntu hosted runners expose KVM; fail early with a clear diagnostic if unavailable.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify Linux KVM acceleration
+        run: |
+          set -euo pipefail
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::error::/dev/kvm is unavailable on this runner; Android x86_64 emulator requires hardware acceleration."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -177,39 +189,50 @@ jobs:
           packages: platform-tools
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-31" "build-tools;31.0.0" "platform-tools" "emulator"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
 
-      - name: Run Android instrumentation tests on isolated CI emulator
+      - name: Run Android instrumentation tests on KVM-backed emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none -gpu swiftshader_indirect -no-snapshot -no-metrics
           disable-animations: true
           script: |
             set -euo pipefail
-            adb wait-for-device
-            for attempt in $(seq 1 120); do
-              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            echo "Waiting for Android device transport..."
+            timeout 900 adb wait-for-device
+
+            echo "Waiting up to 15 minutes for sys.boot_completed=1..."
+            booted=false
+            for attempt in $(seq 1 90); do
+              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
               if [[ "$boot_completed" == "1" ]]; then
+                booted=true
                 break
               fi
-              if [[ "$attempt" -eq 120 ]]; then
-                echo "Emulator did not report sys.boot_completed=1 within 20 minutes."
-                adb devices -l
-                exit 1
-              fi
+              echo "Boot not complete (attempt $attempt/90; sys.boot_completed='$boot_completed')"
               sleep 10
             done
+
+            if [[ "$booted" != "true" ]]; then
+              echo "::error::Emulator failed to complete boot within 15 minutes."
+              adb devices -l || true
+              adb shell getprop || true
+              exit 1
+            fi
+
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
+            adb shell input keyevent 82 || true
+            adb devices -l
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
