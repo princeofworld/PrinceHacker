@@ -778,13 +778,14 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
             rows=c.execute("""SELECT d.*,u.email,1 AS consent,d.uid AS member_uid
                 FROM devices d JOIN users u ON u.uid=d.uid
                 WHERE d.uid=? ORDER BY d.last_seen DESC""",(uid,)).fetchall()
+        device_consents={r["device_id"]:_meta_json(c,"device_consent:"+uid+":"+r["device_id"],{"location":False,"battery":False,"summaries":False,"sms_summary":False}) for r in rows}
     result=[]
     for r in rows:
         consent=bool(r["consent"])
+        device_consent=device_consents.get(r["device_id"],{}) if not familyId else {}
         if familyId and not consent:
             continue
         item={"deviceId":r["device_id"],"deviceName":r["device_name"],"deviceModel":r["device_model"],"platform":r["platform"],
-             "storageUsedBytes":r["storage_used_bytes"],"storageTotalBytes":r["storage_total_bytes"],
             "uid":r["member_uid"],"email":r["email"],"lastSeen":r["last_seen"],
             "online":r["last_seen"]>=now-180,"batteryPercent":r["battery"],
             "locationConsent":consent if familyId else None,
@@ -796,7 +797,8 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
                 if not isinstance(app_labels,list): app_labels=[]
             except (TypeError,ValueError):
                 app_labels=[]
-            item.update({"installed_apps":app_labels,"installed_apps_count":r["installed_apps_count"] or 0,
+            item.update({"storageUsedBytes":r["storage_used_bytes"],"storageTotalBytes":r["storage_total_bytes"],
+                "installed_apps":app_labels,"installed_apps_count":r["installed_apps_count"] or 0,
                 "screen_time_minutes":r["screen_time_minutes"] or 0,
                 "today_calls_count":r["today_calls_count"] or 0,
                 "today_calls_duration_sec":r["today_calls_duration_sec"] or 0,
@@ -806,9 +808,9 @@ def list_devices(familyId:Optional[str]=None,uid:str=Depends(current_uid)):
                 "apps_sync_enabled":bool(r["apps_sync_enabled"]),
                 "calls_contacts_sync_enabled":bool(r["calls_contacts_sync_enabled"]),
                 "summary_last_synced_at":r["summary_last_synced_at"],
-                "sms_summary_enabled":bool(consent.get("sms_summary")),
-                 "sms_today_count":(r["sms_today_count"] or 0) if consent.get("sms_summary") else None,
-                "sms_safety_status":r["sms_safety_status"] or "not_enabled"})
+                "sms_summary_enabled":bool(device_consent.get("sms_summary")),
+                 "sms_today_count":(r["sms_today_count"] or 0) if device_consent.get("sms_summary") else None,
+                "sms_safety_status":(r["sms_safety_status"] or "not_enabled") if device_consent.get("sms_summary") else "not_enabled"})
         if (not familyId or consent) and r["lat"] is not None and r["lon"] is not None:
             item["location"]={"latitude":r["lat"],"longitude":r["lon"],
                 "accuracyMeters":r["accuracy"],"capturedAt":r["captured"],
