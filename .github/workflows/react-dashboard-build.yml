@@ -6,11 +6,21 @@ on:
       - feature/dashboard-sync-export-storage
     paths:
       - "web/react-dashboard/**"
+      - "web/dashboard.html"
+      - "web/dashboard.js"
+      - "web/admin/**"
+      - "backend/**"
+      - "tests/test_live_e2e.py"
       - ".github/workflows/react-dashboard-build.yml"
   pull_request:
     branches: [main]
     paths:
       - "web/react-dashboard/**"
+      - "web/dashboard.html"
+      - "web/dashboard.js"
+      - "web/admin/**"
+      - "backend/**"
+      - "tests/test_live_e2e.py"
       - ".github/workflows/react-dashboard-build.yml"
 permissions:
   contents: read
