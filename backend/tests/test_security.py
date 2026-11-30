@@ -710,12 +710,14 @@ def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(a
         def read(self, _limit=None):
             return self.payload
 
+    calls = []
     def fake_urlopen(request, timeout=12):
-        if "/turn/credential?" in request.full_url:
+        calls.append(request.full_url)
+        if len(calls) == 1:
             return FakeResponse({"apiKey": "temporary-test-key"})
-        if "/turn/credentials?" in request.full_url:
+        if len(calls) == 2:
             return FakeResponse([{"urls": ["turn:princecircle-test.metered.live"], "username": "temporary-user", "credential": "temporary-pass"}])
-        raise AssertionError("Unexpected Metered endpoint")
+        raise AssertionError("Unexpected extra Metered request")
 
     monkeypatch.setattr(main.urllib.request, "urlopen", fake_urlopen)
     started_at = time.time()
@@ -723,6 +725,7 @@ def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(a
         "deviceId": device_id, "consentAccepted": True
     })
     assert first.status_code == 200, first.text
+    assert len(calls) == 2
     assert 55 <= first.json()["expiresAt"] - started_at <= 60
 
     second = client.post("/api/webrtc/sessions", headers=headers, json={
@@ -733,6 +736,8 @@ def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(a
 
 
 def test_live_sharing_requires_premium_after_trial(api, monkeypatch):
+    import time
+
     main, client = api
     monkeypatch.setenv("METERED_DOMAIN", "princecircle-test.metered.live")
     monkeypatch.setenv("METERED_SECRET_KEY", "test-secret")
