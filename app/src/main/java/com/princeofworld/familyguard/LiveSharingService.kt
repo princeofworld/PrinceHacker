@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
@@ -71,6 +73,8 @@ class LiveSharingService : Service() {
     }
 
     private val worker = Executors.newSingleThreadExecutor()
+    private val sessionHandler = Handler(Looper.getMainLooper())
+    private val sessionAutoStop = Runnable { worker.execute { stopSharing(true) } }
     @Volatile private var poller = Executors.newSingleThreadScheduledExecutor()
     private val clientId = UUID.randomUUID().toString()
     private var sessionId: String? = null
@@ -235,7 +239,11 @@ class LiveSharingService : Service() {
             override fun onCreateFailure(error: String) = fail("Could not create offer: $error")
             override fun onSetFailure(error: String) = Unit
         }, MediaConstraints())
-        updateNotification(if (screenMode) "Screen sharing is active. Tap Stop to end." else "Camera sharing is active. Tap Stop to end.")
+        updateNotification(if (screenMode) "Screen sharing is active. It stops automatically after 1 minute. Tap Stop to end." else "Camera sharing is active. Tap Stop to end.")
+        if (screenMode) {
+            sessionHandler.removeCallbacks(sessionAutoStop)
+            sessionHandler.postDelayed(sessionAutoStop, 60_000L)
+        }
     }
 
     private fun startPolling() {
@@ -313,6 +321,7 @@ class LiveSharingService : Service() {
                 JSONObject().put("kind", "end").put("senderId", clientId).put("payload", JSONObject())) } catch (_: Exception) { }
         }
         sessionId = null
+        sessionHandler.removeCallbacks(sessionAutoStop)
         try { poller.shutdownNow() } catch (_: Exception) { }
         try { capturer?.stopCapture() } catch (_: Exception) { }
         try { capturer?.dispose() } catch (_: Exception) { }
@@ -358,6 +367,7 @@ class LiveSharingService : Service() {
     }
 
     override fun onDestroy() {
+        sessionHandler.removeCallbacks(sessionAutoStop)
         try { poller.shutdownNow() } catch (_: Exception) { }
         try { worker.shutdownNow() } catch (_: Exception) { }
         super.onDestroy()
