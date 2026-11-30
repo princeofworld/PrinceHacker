@@ -33,8 +33,13 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Setup Gradle cache
+      - name: Setup Gradle 8.13 and cache
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Generate Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.13 --distribution-type bin
 
       - name: Run JVM unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
