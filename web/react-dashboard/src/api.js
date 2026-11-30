@@ -100,3 +100,4 @@ export async function loadSmsSummary(deviceId) {
 export async function loadMediaBlob(mediaId) {
   return request("/api/media/" + encodeURIComponent(mediaId));
 }
+\nexport async function submitUtr(utr) {\n  return request("/payment/submit-utr", { method: "POST", body: JSON.stringify({ utr }) });\n}\n
