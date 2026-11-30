@@ -210,26 +210,8 @@ jobs:
             set -eu
             echo "Waiting for Android device transport..."
             timeout 900 adb wait-for-device
-
-            echo "Waiting up to 15 minutes for sys.boot_completed=1..."
-            booted=false
-            for attempt in $(seq 1 90); do
-              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
-              if [[ "$boot_completed" == "1" ]]; then
-                booted=true
-                break
-              fi
-              echo "Boot not complete (attempt $attempt/90; sys.boot_completed='$boot_completed')"
-              sleep 10
-            done
-
-            if [[ "$booted" != "true" ]]; then
-              echo "::error::Emulator failed to complete boot within 15 minutes."
-              adb devices -l || true
-              adb shell getprop || true
-              exit 1
-            fi
-
+            echo "Waiting for sys.boot_completed=1..."
+            timeout 900 sh -c 'until adb shell getprop sys.boot_completed | grep -q "^1"; do sleep 10; done'
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
