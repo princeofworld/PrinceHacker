@@ -429,7 +429,7 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
     _, _, owner_headers = register(client)
     device_id = "device-" + uuid.uuid4().hex[:18]
     assert client.post("/devices/register", headers=owner_headers, json={
-        "deviceId": device_id, "deviceName": "Summary test phone", "platform": "android"
+        "deviceId": device_id, "deviceName": "Summary test phone", "deviceModel": "Pixel test", "platform": "android"
     }).status_code == 200
     assert client.post("/api/privacy/consent", headers=owner_headers, json={"deviceId":device_id,"summaries":True,"battery":True}).status_code == 200
     payload = {
@@ -439,6 +439,8 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
         "today_calls_duration_sec": 360,
         "contacts_count": 83,
         "battery_percent": 76,
+        "storage_used_bytes": 12884901888,
+        "storage_total_bytes": 68719476736,
         "location_granted": True,
         "usage_granted": True,
         "calls_granted": True,
@@ -457,6 +459,11 @@ def test_device_summary_endpoint_persists_owner_only_aggregates(api):
     assert device["today_calls_duration_sec"] == 360
     assert device["contacts_count"] == 83
     assert device["batteryPercent"] == 76
+    assert device["deviceModel"] == "Pixel test"
+    assert device["storageUsedBytes"] == 12884901888
+    assert device["storageTotalBytes"] == 68719476736
+    assert device["sms_summary_enabled"] is False
+    assert device["sms_today_count"] is None
     assert device["location_granted"] is True
     assert device["usage_granted"] is True
     assert device["calls_granted"] is True
