@@ -77,6 +77,31 @@ jobs:
       - name: Run Android JVM unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
 
+      - name: Package JVM test reports
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/ci-test-reports
+          for report_dir in app/build/reports/tests/ app/build/test-results/; do
+            if [[ -d "$report_dir" ]]; then
+              cp -R "$report_dir" "app/build/ci-test-reports/$(basename "$report_dir")"
+            fi
+          done
+          if [[ -z "$(find app/build/ci-test-reports -mindepth 1 -print -quit)" ]]; then
+            echo "No JVM test reports were generated." > app/build/ci-test-reports/REPORTS_MISSING.txt
+          fi
+          (cd app/build/ci-test-reports && zip -qr "$GITHUB_WORKSPACE/PrinceCircle-JVM-Test-Reports.zip" .)
+
+      - name: Upload JVM test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrinceCircle-JVM-Test-Reports
+          path: PrinceCircle-JVM-Test-Reports.zip
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Select signed release or debug fallback
         id: build-config
         shell: bash
