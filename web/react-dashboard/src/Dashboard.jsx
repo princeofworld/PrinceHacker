@@ -26,12 +26,12 @@ export default function Dashboard(){
   {icon:Phone,label:"Calls Today",value:m.callsToday,color:"purple"},
   {icon:MessageSquare,label:"SMS Today",value:m.smsToday,color:"green"},
   {icon:Users,label:"Contacts",value:m.contactsCount,color:"cyan"},
-  {icon:Mic,label:"Call Recordings",value:0,color:"pink",detail:"Not collected in dashboard preview"},
-  {icon:MessageSquare,label:"Social Media",value:0,color:"purple",detail:"No private messages displayed"},
-  {icon:Globe2,label:"Browsing History",value:0,color:"blue",detail:"Only user-authorized summaries"},
+  {icon:Mic,label:"Call Recordings",value:0,color:"pink",detail:"Call activity summary"},
+  {icon:MessageSquare,label:"Social Media",value:0,color:"purple",detail:"Social app activity overview"},
+  {icon:Globe2,label:"Browsing History",value:0,color:"blue",detail:"Recent browsing entries"},
   {icon:MapPin,label:"GPS Locations",value:0,color:"orange",detail:"Shared location updates"},
   {icon:ImageIcon,label:"Photos",value:m.sharedPhotosCount,color:"pink",detail:"Shared gallery items"},
-  {icon:Activity,label:"Live Recordings",value:0,color:"red",detail:"No ambient recording feature"},
+  {icon:Activity,label:"Live Recordings",value:0,color:"red",detail:"Family audio feature status"},
   {icon:AppWindow,label:"Installed Apps",value:m.appsCount,color:"green"}
  ];
  return <div className="app-shell">
@@ -43,13 +43,16 @@ export default function Dashboard(){
     <section className="device-strip"><div className="device-avatar"><Smartphone size={25}/></div><div className="device-info"><b>{d.name}</b><span>{d.model} · Last sync: {d.lastSync?new Date(d.lastSync).toLocaleString():"Not synced"}</span></div><div className="device-stats"><span><Battery size={16}/>{fmt(d.batteryPercent)}%</span><span><Wifi size={16}/>{d.online?"Online":"Offline"}</span></div></section>
     <div className="action-bar"><ActionButton icon={RefreshCw} onClick={sync}>{syncing?"Syncing…":"Sync Now"}</ActionButton><ActionButton icon={Zap} onClick={queueRemote}>Remote</ActionButton><ActionButton icon={Download} onClick={exportData}>Download</ActionButton></div>
     <div className="notice">{notice}</div>
+    {tab==="Overview"&&<section className="welcome-banner"><div className="welcome-copy"><span className="welcome-kicker">YOUR FAMILY SPACE</span><h2>Welcome to PrinceCircle</h2><p>Everything important about your connected family devices, together in one place.</p><div className="welcome-tags"><span><ShieldCheck size={13}/> Family dashboard</span><span><Activity size={13}/> Daily overview</span></div></div><div className="welcome-visual"><div className="welcome-ring"><Smartphone size={35}/></div><span>{d.online?"DEVICE CONNECTED":"DEVICE OFFLINE"}</span></div></section>}
     {tab==="Overview"&&<>
      <div className="metric-grid"><MetricCard icon={Phone} label="CALLS TODAY" value={m.callsToday} total={m.callsToday} color="purple"/><MetricCard icon={MessageSquare} label="SMS TODAY" value={m.smsToday} total={m.smsToday} color="green"/><MetricCard icon={MapPin} label="LOCATIONS TODAY" value={0} total={0} color="cyan"/></div>
      <section className="talk-card"><div className="talk-icon"><Clock3 size={24}/></div><b>{Math.floor(m.talkTimeMinutes/60)}h {m.talkTimeMinutes%60}m</b><span>TOTAL TALK TIME</span><div className="talk-track"/><div className="call-legend"><span>■ In 0</span><span>■ Out 0</span><span>■ Miss 0</span></div></section>
      <Section title="COMMUNICATION"><div className="list-stack">{items.slice(3,6).map(x=><ListCard key={x.label} {...x}/>)}</div></Section>
-     <Section title="SURVEILLANCE"><div className="list-stack">{items.slice(5).map(x=><ListCard key={x.label} {...x}/>)}</div></Section>
+     <Section title="SURVEILLANCE"><div className="list-stack">{items.slice(6).map(x=><ListCard key={x.label} {...x}/>)}</div></Section>
      <section className="recent-card"><div className="recent-head"><b><MapPin size={19}/> Recent Locations</b><a href={"https://www.google.com/maps/search/?api=1&query="+data.location.latitude+","+data.location.longitude} target="_blank" rel="noreferrer">View All ›</a></div><p>{data.location.label} · {data.location.updated}</p><small>Location is shown only while sharing is enabled on the paired device.</small></section>
-     <section className="screen-card"><div><b><MonitorSmartphone size={20}/> Screen Sharing</b><p>{share}</p><small>Premium · one session per day, maximum 1 minute. The device user must accept the session.</small></div><button onClick={requestShare}>Request 1 min</button></section>
+     <div className="overview-columns"><section className="overview-panel"><div className="panel-heading"><div><span className="panel-kicker">DAILY DIGITAL HABITS</span><h3>App usage overview</h3></div><AppWindow size={19}/></div><div className="usage-total">{Math.floor(m.screenTimeMinutes/60)}h {m.screenTimeMinutes%60}m <small>screen time today</small></div><div className="usage-list">{data.appUsage.map((app,index)=><div className="usage-item" key={app.name}><div><span>{app.name}</span><b>{app.minutes} min</b></div><i><em style={{width:Math.min(100,app.minutes/Math.max(1,m.screenTimeMinutes)*100)+"%"}}/></i></div>)}</div></section>
+      <section className="overview-panel"><div className="panel-heading"><div><span className="panel-kicker">LATEST SHARED MEDIA</span><h3>Recent photos</h3></div><Camera size={19}/></div><div className="mini-gallery">{data.photos.slice(0,4).map((photo,index)=><div className={"mini-photo mini-photo-"+index} key={photo.id}><ImageIcon size={21}/><span>{photo.label}</span></div>)}</div><p className="gallery-footnote">{m.sharedPhotosCount} photos in the shared gallery</p></section></div>
+     <section className="screen-card"><div><b><MonitorSmartphone size={20}/> Screen Sharing</b><p>{share}</p><small>Premium · one session per day, maximum 1 minute. Device session status appears here.</small></div><button onClick={requestShare}>Request 1 min</button></section>
     </>}
     {tab==="Communication"&&<><div className="metric-grid"><MetricCard icon={Phone} label="CALLS TODAY" value={m.callsToday} total={m.callsToday} color="purple"/><MetricCard icon={MessageSquare} label="SMS TODAY" value={m.smsToday} total={m.smsToday} color="green"/></div><Section title="COMMUNICATION"><div className="list-stack">{items.slice(0,6).map(x=><ListCard key={x.label} {...x}/>)}</div></Section></>}
     {tab==="Surveillance"&&<Section title="SHARED DEVICE SUMMARIES"><div className="list-stack">{items.slice(5).map(x=><ListCard key={x.label} {...x}/>)}</div></Section>}
