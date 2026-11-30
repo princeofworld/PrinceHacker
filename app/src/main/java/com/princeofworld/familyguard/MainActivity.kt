@@ -186,8 +186,7 @@ class MainActivity : ComponentActivity() {
     private val callsSummaryPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        val allowed = grants[Manifest.permission.READ_CALL_LOG] == true &&
-            grants[Manifest.permission.READ_CONTACTS] == true
+        val allowed = PermissionSetupState.callsAndContactsGranted(grants)
         if (allowed && callsContactsSync) DeviceSummarySyncScheduler.schedule(this)
         else if (callsContactsSync) {
             callsContactsSync = false
@@ -394,6 +393,7 @@ class MainActivity : ComponentActivity() {
                                         LiveSharingService.stop(this)
                                         stopService(Intent(this, FamilyLocationService::class.java))
                                         FamilyGuardApi.deleteAccount(this)
+                                        FamilyGuardApi.clearSession(this)
                                         getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).edit().clear().apply()
                                         getSharedPreferences("familyguard_privacy", Context.MODE_PRIVATE).edit().clear().apply()
                                         getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE).edit().clear().apply()
