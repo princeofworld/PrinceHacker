@@ -1,13 +1,11 @@
 package com.princeofworld.familyguard
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +19,7 @@ class PermissionSetupUiTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test
     fun categoriesAreVisibleAndGrantButtonsCallOnlyTheirOwnHandlers() {
         var locationRequested = false
@@ -51,13 +50,12 @@ class PermissionSetupUiTest {
         }
 
         // Wait for Compose to publish the first stable UI node; avoid fixed sleeps.
-        composeRule.waitUntilAtLeastOneExists(
-            matcher = hasText("Location"),
-            timeoutMillis = 15_000
-        )
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Location").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Location").assertExists()
+        composeRule.onNodeWithText("Location").assertIsDisplayed()
         composeRule.onNodeWithText("Notifications").assertExists()
         composeRule.onNodeWithText("Usage Access").assertExists()
         composeRule.onNodeWithText("Installed Apps").assertExists()
