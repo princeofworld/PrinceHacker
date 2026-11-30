@@ -10,6 +10,7 @@ on:
       - "web/dashboard.js"
       - "web/admin/**"
       - "backend/**"
+      - "!backend/react-dashboard/dist/**"
       - "tests/test_live_e2e.py"
       - ".github/workflows/react-dashboard-build.yml"
   pull_request:
@@ -23,7 +24,7 @@ on:
       - "tests/test_live_e2e.py"
       - ".github/workflows/react-dashboard-build.yml"
 permissions:
-  contents: read
+  contents: write
 jobs:
   react-dashboard-build:
     runs-on: ubuntu-latest
@@ -44,6 +45,23 @@ jobs:
           cp dist/index.html ../dashboard.html
           grep -q '<div id="root"></div>' ../dashboard.html
           grep -q '/react-dashboard/dist/assets/' ../dashboard.html
+      - name: Package production bundle for the Render Python service
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          mkdir -p ../../backend/react-dashboard
+          rm -rf ../../backend/react-dashboard/dist
+          cp -R dist ../../backend/react-dashboard/dist
+          cd ../..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/react-dashboard/dist
+          if git diff --cached --quiet; then
+            echo "No production dashboard asset changes to package."
+          else
+            git commit -m "chore(dashboard): package production assets for Render [dashboard-assets]"
+            git push origin HEAD:main
+          fi
 
   backend-regression:
     name: Backend security and API regression tests
