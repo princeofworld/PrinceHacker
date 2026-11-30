@@ -529,7 +529,7 @@ def razorpay_request(path: str, method: str="GET", payload: dict|None=None):
 @app.get("/billing/config")
 def billing_config():
     configured=razorpay_configured()
-    return {"provider":"razorpay" if configured else "manual_upi","configured":configured,"amount":99900,"currency":"INR","interval":"monthly","displayPrice":"₹999 / 30 days","keyId":os.getenv("RAZORPAY_KEY_ID") if configured else None}
+    return {"provider":"razorpay" if configured else "manual_upi","configured":configured,"amount":199900,"currency":"INR","interval":"monthly","displayPrice":"₹1,999 / 30 days","keyId":os.getenv("RAZORPAY_KEY_ID") if configured else None}
 
 @app.get("/billing/status")
 def billing_status(uid:str=Depends(current_uid)):
@@ -634,7 +634,7 @@ def create_family(payload:FamilyCreate,uid:str=Depends(current_uid)):
     family_id=secrets.token_urlsafe(18)
     with db() as c:
         if not premium_active(c,uid):
-            raise HTTPException(402,"Family creation requires an active Premium plan (₹999 / 30 days).")
+            raise HTTPException(402,"Family creation requires an active Premium plan (₹1,999 / 30 days).")
         c.execute("INSERT INTO families(id,name,owner_uid,created) VALUES(?,?,?,?)",(family_id,payload.displayName.strip(),uid,now))
         c.execute("INSERT INTO members(family_id,uid,role,consent) VALUES(?,?,?,0)",(family_id,uid,"owner"))
         code=None
@@ -939,18 +939,18 @@ def family_locations(familyId:str,uid:str=Depends(current_uid)):
 @app.post("/payment/create-order")
 def payment_create_order(uid:str=Depends(current_uid)):
     if not razorpay_configured():
-        return JSONResponse(status_code=503,content={"configured":False,"detail":"Razorpay credentials and a monthly ₹999 plan are not configured. No payment has been taken."})
+        return JSONResponse(status_code=503,content={"configured":False,"detail":"Razorpay credentials and a monthly ₹1,999 plan are not configured. No payment has been taken."})
     with db() as c:
         user=c.execute("SELECT email FROM users WHERE uid=?",(uid,)).fetchone()
     plan_id=os.getenv("RAZORPAY_PLAN_ID","").strip()
-    payload={"plan_id":plan_id,"total_count":int(os.getenv("RAZORPAY_SUBSCRIPTION_CYCLES","120")),"quantity":1,"customer_notify":True,"notes":{"familyguard_uid":uid,"product":"FamilyGuard Premium ₹999 monthly"}}
+    payload={"plan_id":plan_id,"total_count":int(os.getenv("RAZORPAY_SUBSCRIPTION_CYCLES","120")),"quantity":1,"customer_notify":True,"notes":{"familyguard_uid":uid,"product":"FamilyGuard Premium ₹1,999 monthly"}}
     created=razorpay_request("subscriptions","POST",payload)
     sub_id=created.get("id")
     if not sub_id: raise HTTPException(502,"Razorpay did not return a subscription ID.")
     now=time.time()
     with db() as c:
         c.execute("INSERT OR REPLACE INTO payment_subscriptions(subscription_id,uid,status,created,updated) VALUES(?,?,?,?,?)",(sub_id,uid,created.get("status","created"),now,now))
-    return {"configured":True,"provider":"razorpay","keyId":os.getenv("RAZORPAY_KEY_ID"),"subscriptionId":sub_id,"shortUrl":created.get("short_url"),"amount":99900,"currency":"INR","name":"FamilyGuard Premium","description":"₹999 per month recurring subscription","prefill":{"email":user["email"] if user else ""}}
+    return {"configured":True,"provider":"razorpay","keyId":os.getenv("RAZORPAY_KEY_ID"),"subscriptionId":sub_id,"shortUrl":created.get("short_url"),"amount":199900,"currency":"INR","name":"FamilyGuard Premium","description":"₹1,999 per month recurring subscription","prefill":{"email":user["email"] if user else ""}}
 
 @app.post("/payment/verify")
 def payment_verify(payload:SubscriptionVerify,uid:str=Depends(current_uid)):
@@ -974,7 +974,7 @@ def payment_verify(payload:SubscriptionVerify,uid:str=Depends(current_uid)):
         if active:
             c.execute("""INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated) VALUES(?,?,?,?,?,?)
             ON CONFLICT(uid) DO UPDATE SET status='verified_active',product_id=excluded.product_id,base_plan_id=excluded.base_plan_id,token_hash=excluded.token_hash,updated=excluded.updated""",
-            (uid,"verified_active","familyguard_razorpay_monthly_999","monthly-999",payload.razorpay_subscription_id,now))
+            (uid,"verified_active","familyguard_razorpay_monthly_1999","monthly-1999",payload.razorpay_subscription_id,now))
             c.execute("UPDATE entitlements SET expires_at=? WHERE uid=?",(now+30*24*60*60,uid))
     return {"verified":True,"active":active,"status":status,"message":"Premium activated after Razorpay signature and subscription checks." if active else "Payment callback verified; subscription activation is still pending. Premium remains locked until Razorpay confirms the first paid cycle."}
 
@@ -1009,7 +1009,7 @@ async def payment_webhook(request:Request):
             if state=="verified_active":
                 c.execute("""INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated) VALUES(?,?,?,?,?,?)
                 ON CONFLICT(uid) DO UPDATE SET status='verified_active',product_id=excluded.product_id,base_plan_id=excluded.base_plan_id,token_hash=excluded.token_hash,updated=excluded.updated""",
-                (uid,"verified_active","familyguard_razorpay_monthly_999","monthly-999",sub_id,now))
+                (uid,"verified_active","familyguard_razorpay_monthly_1999","monthly-1999",sub_id,now))
                 c.execute("UPDATE entitlements SET expires_at=? WHERE uid=?",(float(entity.get("current_end") or (now+30*24*60*60)),uid))
             else:
                 c.execute("UPDATE entitlements SET status='inactive',updated=? WHERE uid=? AND token_hash=?",(now,uid,sub_id))
@@ -1062,10 +1062,10 @@ def telegram_test(_:str=Depends(require_admin)):
 def upi_payment_config():
     upi_id=os.getenv("ADMIN_UPI_ID","").strip()
     if not upi_id or "@" not in upi_id:
-        return {"enabled":False,"amount":99900,"currency":"INR","message":"UPI payment is not configured. No payment should be sent."}
+        return {"enabled":False,"amount":199900,"currency":"INR","message":"UPI payment is not configured. No payment should be sent."}
     payee=os.getenv("ADMIN_UPI_NAME","PrinceCircle").strip()[:60]
-    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=999.00&cu=INR&tn="+quote("PrinceCircle Premium 30 days",safe="")
-    return {"enabled":True,"upiId":upi_id,"payeeName":payee,"amount":99900,"currency":"INR","upiUri":uri,"mode":"manual_review"}
+    uri="upi://pay?pa="+quote(upi_id,safe="@._-")+"&pn="+quote(payee,safe="")+"&am=1999.00&cu=INR&tn="+quote("PrinceCircle Premium 30 days",safe="")
+    return {"enabled":True,"upiId":upi_id,"payeeName":payee,"amount":199900,"currency":"INR","upiUri":uri,"mode":"manual_review"}
 
 @app.post("/payment/submit-utr")
 def submit_utr(payload:UtrSubmission,uid:str=Depends(current_uid)):
@@ -1079,11 +1079,11 @@ def submit_utr(payload:UtrSubmission,uid:str=Depends(current_uid)):
         try:
             # The UNIQUE constraint is the final guard against simultaneous
             # duplicate submissions across workers and database connections.
-            c.execute("INSERT INTO utr_payments(id,uid,utr,amount_paise,status,created) VALUES(?,?,?,?,?,?)",(payment_id,uid,payload.utr,99900,"pending",now))
+            c.execute("INSERT INTO utr_payments(id,uid,utr,amount_paise,status,created) VALUES(?,?,?,?,?,?)",(payment_id,uid,payload.utr,199900,"pending",now))
         except DB_INTEGRITY_ERRORS:
             raise HTTPException(409,"This UTR has already been submitted.")
         account=c.execute("SELECT email FROM users WHERE uid=?",(uid,)).fetchone()
-    telegram_notify("🟠 FamilyGuard: New UTR submitted\nAmount: ₹999\nUTR: "+payload.utr+"\nAccount: "+(account["email"] if account else uid)+"\nStatus: Pending manual bank verification")
+    telegram_notify("🟠 FamilyGuard: New UTR submitted\nAmount: ₹1,999\nUTR: "+payload.utr+"\nAccount: "+(account["email"] if account else uid)+"\nStatus: Pending manual bank verification")
     return {"submitted":True,"paymentId":payment_id,"status":"pending","message":"UTR submitted for manual bank-statement verification. Premium is not active yet."}
 
 @app.get("/payment/my-utr")
@@ -1116,8 +1116,8 @@ def admin_approve_utr(payment_id:str,payload:AdminReview,_:str=Depends(require_a
         expires=now+30*24*60*60
         c.execute("""INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated,expires_at) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(uid) DO UPDATE SET status='verified_active',product_id=excluded.product_id,base_plan_id=excluded.base_plan_id,token_hash=excluded.token_hash,updated=excluded.updated,expires_at=excluded.expires_at""",
-        (row["uid"],"verified_active","princecircle_upi_manual_999","30-days","upi:"+row["utr"],now,expires))
-    telegram_notify("✅ FamilyGuard: UTR approved\nAmount: ₹999\nUTR: "+row["utr"]+"\nAccount: "+row["email"]+"\nPremium: Active for 30 days")
+        (row["uid"],"verified_active","princecircle_upi_manual_1999","30-days","upi:"+row["utr"],now,expires))
+    telegram_notify("✅ FamilyGuard: UTR approved\nAmount: ₹1,999\nUTR: "+row["utr"]+"\nAccount: "+row["email"]+"\nPremium: Active for 30 days")
     return {"approved":True,"message":"UPI payment approved. Premium enabled for 30 days."}
 
 @app.post("/admin/api/payments/{payment_id}/reject")
