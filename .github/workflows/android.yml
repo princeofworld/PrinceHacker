@@ -44,6 +44,19 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Print JVM test failure details
+        if: always()
+        shell: bash
+        run: |
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            find app/build/test-results/testDebugUnitTest -type f -name 'TEST-*.xml' -print -exec cat {} \\;
+          else
+            echo "JVM test XML report directory was not created."
+          fi
+          if [ -d app/build/reports/tests/testDebugUnitTest ]; then
+            find app/build/reports/tests/testDebugUnitTest -maxdepth 2 -type f -print
+          fi
+
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
