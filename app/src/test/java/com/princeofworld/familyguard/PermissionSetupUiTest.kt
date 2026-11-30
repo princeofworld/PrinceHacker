@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [34])
 class PermissionSetupUiTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -65,9 +65,11 @@ class PermissionSetupUiTest {
         composeRule.onNodeWithText("Calls & Contacts").assertIsDisplayed()
 
         composeRule.onAllNodesWithText("Grant").get(0).performClick()
+        composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(locationRequested) }
 
         composeRule.onAllNodesWithText("Grant").get(2).performClick()
+        composeRule.waitForIdle()
         composeRule.runOnIdle { assertTrue(cameraRequested) }
     }
 }
