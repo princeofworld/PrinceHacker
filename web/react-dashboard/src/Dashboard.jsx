@@ -29,6 +29,7 @@ export default function Dashboard(){
   finally{setSyncing(false)}
  }
  useEffect(()=>{sync()},[]);
+ useEffect(()=>{const timer=window.setInterval(async()=>{try{const next=await loadDashboardData(mockDashboard);setData(next);setNotice("Account status refreshed · "+new Date().toLocaleTimeString())}catch(e){setError(e.message)}},30000);return()=>window.clearInterval(timer)},[]);
  useEffect(()=>{
   let active=true;const created=[];
   Promise.all(data.photos.filter(p=>p.id&&p.url).map(async p=>{
