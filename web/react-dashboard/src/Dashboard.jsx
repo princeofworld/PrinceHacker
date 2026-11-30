@@ -34,7 +34,8 @@ export default function Dashboard() {
   return <main className="mx-auto min-h-screen max-w-7xl space-y-5 p-4 md:p-8">
     <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-5">
       <div><p className="text-xs font-bold tracking-widest text-teal-300">PRIVACY-FIRST FAMILY DASHBOARD</p>
-        <h1 className="mt-1 text-2xl font-black">PrinceCircle</h1>
+        <h1 className="mt-1 text-2xl font-black">Prince</h1>
+        <p className="mt-0.5 text-xs font-semibold tracking-wider text-slate-400">7842374273</p>
         <p className="mt-1 text-sm text-slate-400">{device?.deviceName || "No device connected"} · {device?.online ? "Online" : "Offline"}</p>
         <p className="mt-1 text-xs text-slate-500">Signed in: {profile?.email || "Account"}</p>
       </div>
