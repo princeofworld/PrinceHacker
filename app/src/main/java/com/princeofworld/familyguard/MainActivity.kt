@@ -1192,7 +1192,10 @@ internal fun PermissionSetupScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Prince", style = MaterialTheme.typography.headlineLarge)
+                Text("7842374273", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
             Text("Single-Screen Permission Setup", style = MaterialTheme.typography.headlineMedium)
             Text("All eight permission categories are shown here. Each protected permission is requested separately by Android, and optional features remain OFF if you decline.")
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -1324,7 +1327,10 @@ private fun LoginScreen(
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Image(painter = painterResource(R.drawable.princecircle_logo), contentDescription = "PrinceCircle crown logo", modifier = Modifier.size(56.dp), contentScale = ContentScale.Fit)
-                        Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Prince", style = MaterialTheme.typography.headlineLarge)
+                            Text("7842374273", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                        }
                     }
             Spacer(Modifier.height(8.dp))
             Text("Sign in with the account created on the official website.")
@@ -1430,7 +1436,10 @@ private fun GoldenPrinceDashboard(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Prince", style = MaterialTheme.typography.headlineLarge)
+                        Text("7842374273", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
                     TextButton(onClick = { scope.launch { drawerState.open() } }) { Text("☰ Menu") }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
