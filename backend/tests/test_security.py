@@ -649,3 +649,33 @@ def test_sos_alerts_are_authenticated_and_tenant_isolated(api):
     assert listed.json()["alerts"][0]["alertId"] == alert.json()["alertId"]
     assert client.get(f"/api/devices/{device_id}/sos", headers=other_headers).status_code == 404
     assert client.get(f"/api/devices/{device_id}/sos").status_code == 401
+
+
+def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
+    main, client = api
+    _, user, headers = register(client)
+    uid = user["localId"]
+    now = __import__("time").time()
+
+    # Simulate a previously approved 30-day entitlement whose expiry is in the past.
+    # Backdate account creation too, so the separate 3-day trial cannot mask expiry.
+    with main.db() as conn:
+        conn.execute("UPDATE users SET created=? WHERE uid=?", (now - main.TRIAL_SECONDS - 60, uid))
+        conn.execute(
+            """INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated,expires_at)
+               VALUES(?,?,?,?,?,?,?)
+               ON CONFLICT(uid) DO UPDATE SET
+                 status=excluded.status, updated=excluded.updated, expires_at=excluded.expires_at""",
+            (uid, "verified_active", "princecircle_upi_manual_1999", "30-days",
+             "upi:expired-regression", now - 31 * 24 * 60 * 60, now - 1),
+        )
+
+    monkeypatch.setattr(main.time, "time", lambda: now)
+    billing = client.get("/billing/status", headers=headers).json()
+    assert billing["plan"] == "free"
+    assert billing["premium"] is False
+    assert billing["expiresAt"] < now
+
+    profile = client.get("/account/profile", headers=headers).json()
+    assert profile["plan"] == "free"
+    assert profile["premium"] is False
