@@ -4,6 +4,7 @@ All write operations are scoped to the dedicated e2e_ci_bot account and a
 freshly generated device ID. The account is deleted in a finally block.
 """
 import os
+import re
 import secrets
 from datetime import datetime, timezone
 from urllib.parse import urljoin
@@ -71,22 +72,16 @@ def test_live_familyguard_end_to_end():
     assert "PrinceCircle" in version_info.get("releaseNotes", ""), "APK update endpoint has stale branding"
 
     dashboard_html = request("GET", "/dashboard", expected={200}).text
-    required_tabs = {
-        "overview": "Overview",
-        "profile": "Profile",
-        "devices": "Devices",
-        "payments": "Payments",
-        "privacy": "Privacy",
-        "location-history": "Location History",
-        "installed-apps": "Installed Apps",
-        "live-sharing": "Live Sharing",
-        "media-gallery": "Photo Gallery",
-        "premium": "Premium",
-    }
-    for tab_id, tab_label in required_tabs.items():
-        assert f'data-tab="{tab_id}"' in dashboard_html and tab_label in dashboard_html, (
-            f"Dashboard is missing required tab: {tab_label} ({tab_id})"
-        )
+    assert '<div id="root"></div>' in dashboard_html, "React dashboard root is missing from the deployed page"
+    bundle_match = re.search(r'<script[^>]+src="([^"]+\\.js)"', dashboard_html)
+    assert bundle_match, "React dashboard production JavaScript bundle is not linked"
+    dashboard_bundle = request("GET", bundle_match.group(1), expected={200}).text
+    for feature in (
+        "Welcome to PrinceCircle", "CALLS TODAY", "SMS TODAY", "Screen Sharing",
+        "Live Sharing", "Remote Alert", "3-DAY FREE TRIAL", "Photos",
+        "Installed Apps", "Location History", "Export Data",
+    ):
+        assert feature in dashboard_bundle, f"React dashboard bundle is missing: {feature}"
 
     password = secrets.token_urlsafe(32)
     token = None
