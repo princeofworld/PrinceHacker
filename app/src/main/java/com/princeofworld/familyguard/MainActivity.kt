@@ -58,9 +58,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
@@ -118,13 +122,14 @@ class MainActivity : ComponentActivity() {
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         ) readCurrentLocation()
         else locationText = "Location permission was not granted. Location remains off."
-        pendingDisclosure = if (Build.VERSION.SDK_INT >= 33) "notifications" else if (premium) "usage" else null
+        pendingDisclosure = null
         updatePermissionStatus()
     }
 
     private val notificationsPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         updatePermissionStatus()
-        pendingDisclosure = if (premium) "usage" else null
+        pendingDisclosure = null
+        notice = if (it) "Notifications permission granted." else "Notifications denied; features needing notices remain limited."
     }
 
     private val usageSettingsLauncher = registerForActivityResult(
@@ -135,6 +140,12 @@ class MainActivity : ComponentActivity() {
         pendingDisclosure = null
         if (installedAppsSync && hasUsageAccess()) DeviceSummarySyncScheduler.schedule(this)
         else if (installedAppsSync && !hasUsageAccess()) updateInstalledAppsSync(false)
+    }
+
+    private val onboardingCameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        updatePermissionStatus()
+        notice = if (granted) "Camera permission granted. Camera remains OFF until you start a sharing session."
+            else "Camera permission denied. Camera sharing remains OFF."
     }
 
     private val screenCaptureLauncher = registerForActivityResult(
@@ -176,8 +187,7 @@ class MainActivity : ComponentActivity() {
     private val callsSummaryPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        val allowed = grants[Manifest.permission.READ_CALL_LOG] == true &&
-            grants[Manifest.permission.READ_CONTACTS] == true
+        val allowed = PermissionSetupState.callsAndContactsGranted(grants)
         if (allowed && callsContactsSync) DeviceSummarySyncScheduler.schedule(this)
         else if (callsContactsSync) {
             callsContactsSync = false
@@ -197,7 +207,7 @@ class MainActivity : ComponentActivity() {
         val summaryPrefs = getSharedPreferences(DeviceSummarySyncWorker.PREFS, Context.MODE_PRIVATE)
         installedAppsSync = summaryPrefs.getBoolean(DeviceSummarySyncWorker.KEY_APPS, false)
         callsContactsSync = summaryPrefs.getBoolean(DeviceSummarySyncWorker.KEY_CALLS, false)
-        signedIn = !getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).getString("idToken", null).isNullOrBlank()
+        signedIn = SessionStore.read(this) != null
         permissionSetupVisible = signedIn && !getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
             .getBoolean("one_time_setup_completed_v1", false)
         if (signedIn) {
@@ -246,6 +256,11 @@ class MainActivity : ComponentActivity() {
                         },
                         onContinueSetup = { beginPermissionSetup() },
                         onOpenUsageAccess = { openUsageAccessSettings() },
+                        onRequestLocation = { pendingDisclosure = "location" },
+                        onRequestNotifications = { pendingDisclosure = "notifications" },
+                        onRequestCamera = { pendingDisclosure = "camera" },
+                        onPickPhoto = { photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onExplainScreenSharing = { notice = "Screen sharing has no permanent permission. Android displays a separate capture confirmation every time you start a session; nothing is shared before you approve it." },
                         onFinish = {
                             getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
                                 .edit().putBoolean("one_time_setup_completed_v1", true).apply()
@@ -329,6 +344,7 @@ class MainActivity : ComponentActivity() {
                         "location" -> "LOCATION SHARING DISCLOSURE: If you agree and grant Android foreground location permission, PrinceCircle collects your device's latitude/longitude, accuracy, capture time and optional battery percentage. When you separately opt in and start sharing, these details are sent over HTTPS to members of the family you joined. A persistent notification remains visible. Each session ends automatically after 10 minutes; sharing and consent are then switched off, and you must press Start again for another session. You can stop earlier or revoke permission at any time. PrinceCircle does not request background location permission."
                         "notifications" -> "PrinceCircle requests permission for visible safety and account notices. You can deny this and continue using features that do not require notifications."
                         "usage_restricted" -> "Android blocks Usage Access for some sideloaded apps until the device user allows restricted settings. PrinceCircle cannot switch this on. On the next screen, open the three-dot menu and choose Allow restricted settings. Android may ask you to confirm your device lock. Return to PrinceCircle and tap One-Click Permission Setup again; then enable PrinceCircle in Usage Access. If Android does not offer this option, do not bypass the device's security controls."
+                        "camera" -> "CAMERA PERMISSION: This only grants camera access to PrinceCircle. It does not start the camera or transmit video. Camera sharing starts only after a separate action, a visible foreground notification, and a Stop control."
                         else -> "This optional Premium report reads app usage on this device. Android will open Usage Access settings so you can explicitly enable or decline it."
                     }
                     AlertDialog(
@@ -340,7 +356,8 @@ class MainActivity : ComponentActivity() {
                                 pendingDisclosure = null
                                 when (step) {
                                     "location" -> locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                    "notifications" -> if (Build.VERSION.SDK_INT >= 33) notificationsPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else if (premium) pendingDisclosure = "usage"
+                                    "notifications" -> if (Build.VERSION.SDK_INT >= 33) notificationsPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else notice = "Notifications are enabled by Android on this version."
+                                    "camera" -> onboardingCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                                     "usage_restricted" -> {
                                         getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
                                             .edit().putBoolean("usage_restricted_help_shown", true).apply()
@@ -377,6 +394,7 @@ class MainActivity : ComponentActivity() {
                                         LiveSharingService.stop(this)
                                         stopService(Intent(this, FamilyLocationService::class.java))
                                         FamilyGuardApi.deleteAccount(this)
+                                        FamilyGuardApi.clearSession(this)
                                         getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).edit().clear().apply()
                                         getSharedPreferences("familyguard_privacy", Context.MODE_PRIVATE).edit().clear().apply()
                                         getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE).edit().clear().apply()
@@ -688,8 +706,7 @@ class MainActivity : ComponentActivity() {
         commandPollHandler.removeCallbacks(commandPollRunnable)
         LiveSharingService.stop(this)
         stopService(Intent(this, FamilyLocationService::class.java))
-        getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).edit()
-            .remove("idToken").remove("refreshToken").remove("uid").remove("tokenExpiry").apply()
+        FamilyGuardApi.clearSession(this)
         commandPollHandler.removeCallbacks(commandPollRunnable)
         signedIn = false
         premium = false
@@ -827,7 +844,7 @@ class MainActivity : ComponentActivity() {
                 val first = if (families != null && families.length() > 0) families.getJSONObject(0) else null
                 val id = first?.optString("familyId").orEmpty()
                 val members = first?.optJSONArray("members")
-                val uid = getSharedPreferences("familyguard_family", Context.MODE_PRIVATE).getString("uid", null)
+                val uid = SessionStore.read(this)?.uid
                 var consent = false
                 if (members != null) {
                     for (i in 0 until members.length()) {
@@ -964,21 +981,14 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun beginPermissionSetup() {
-        val restrictedHelpShown = getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
-            .getBoolean("usage_restricted_help_shown", false)
-        pendingDisclosure = when {
-            !hasLocationPermission() -> "location"
-            !hasNotificationPermission() -> "notifications"
-            premium && !hasUsageAccess() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !restrictedHelpShown -> "usage_restricted"
-            premium && !hasUsageAccess() -> "usage"
-            else -> null
-        }
-        if (pendingDisclosure == null) notice = "All permissions currently needed by your enabled features are already granted. Background location is not requested."
+        pendingDisclosure = null
+        updatePermissionStatus()
+        notice = "Choose each permission category separately. Android will show its own system prompt or Settings page; optional features stay OFF if declined."
     }
 
     private fun updatePermissionStatus() {
-        val location = if (hasLocationPermission()) "Granted" else "Pending"
-        val notifications = if (hasNotificationPermission()) "Granted" else "Pending"
+        val location = PermissionSetupState.status(hasLocationPermission())
+        val notifications = PermissionSetupState.status(hasNotificationPermission())
         val restrictedHelpShown = getSharedPreferences("familyguard_permissions", Context.MODE_PRIVATE)
             .getBoolean("usage_restricted_help_shown", false)
         val usage = when {
@@ -988,13 +998,15 @@ class MainActivity : ComponentActivity() {
             else -> "Pending: enable PrinceCircle in Usage Access settings"
         }
         usageAccessGranted = hasUsageAccess()
-        permissionSetupComplete = hasLocationPermission() && hasNotificationPermission() && (!premium || hasUsageAccess())
-        val camera = if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) "Granted" else "Requested only when camera sharing starts"
-        val calls = if (hasCallAndContactsPermissions()) "Granted" else "Optional; Android prompt appears when sync is enabled"
-        val apps = "Available through Android app visibility; no runtime prompt"
-        val photos = "Android system photo picker; selected photos only"
-        val screen = "Android confirmation required each time a sharing session starts"
-        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera / Screen Sharing: Camera — $camera; Screen — $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
+        permissionSetupComplete = PermissionSetupState.coreSetupComplete(hasLocationPermission(), hasNotificationPermission())
+        val camera = PermissionSetupState.status(
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+        val calls = PermissionSetupState.status(hasCallAndContactsPermissions())
+        val apps = if (installedAppsSync) "Sync ON; Usage Access required" else "Visible to app; sync OFF"
+        val photos = "No broad gallery permission; selected items only"
+        val screen = "Android confirmation required for each session"
+        permissionStatusText = "Location: $location\nNotifications: $notifications\nUsage Access: $usage\nInstalled Apps: $apps\nPhoto Gallery: $photos\nCamera: $camera\nScreen Sharing: $screen\nCalls & Contacts: $calls\nBackground location: Not requested; sharing uses a user-started foreground service."
     }
 
     private fun openPremiumCheckout() {
@@ -1155,7 +1167,7 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun PermissionSetupScreen(
+internal fun PermissionSetupScreen(
     consentAccepted: Boolean,
     permissionStatusText: String,
     permissionSetupComplete: Boolean,
@@ -1166,6 +1178,11 @@ private fun PermissionSetupScreen(
     onAcceptAndContinue: () -> Unit,
     onContinueSetup: () -> Unit,
     onOpenUsageAccess: () -> Unit,
+    onRequestLocation: () -> Unit,
+    onRequestNotifications: () -> Unit,
+    onRequestCamera: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onExplainScreenSharing: () -> Unit,
     onFinish: () -> Unit,
     onDecline: () -> Unit
 ) {
@@ -1176,18 +1193,36 @@ private fun PermissionSetupScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("PrinceCircle", style = MaterialTheme.typography.headlineLarge)
-            Text("One-Time Permission Setup", style = MaterialTheme.typography.headlineMedium)
-            Text("All seven requested permission categories are shown on this one screen. Android may still display its own system prompt or Settings page for each protected permission.")
+            Text("Single-Screen Permission Setup", style = MaterialTheme.typography.headlineMedium)
+            Text("All eight permission categories are shown here. Each protected permission is requested separately by Android, and optional features remain OFF if you decline.")
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Permission status", style = MaterialTheme.typography.titleLarge)
-                    listOf("Location", "Notifications", "Usage Access", "Installed Apps", "Photo Gallery", "Camera / Screen Sharing", "Calls & Contacts").forEach { category ->
+                    val rows = listOf("Location", "Notifications", "Usage Access", "Installed Apps", "Photo Gallery", "Camera", "Screen Sharing", "Calls & Contacts")
+                    rows.forEach { category ->
                         val status = permissionStatusText.lineSequence()
                             .firstOrNull { it.startsWith("$category:") }
                             ?.substringAfter(":")?.trim() ?: "Status refreshes when you return to the app"
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(category, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Text(status, modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall)
+                        val action = when (category) {
+                            "Location" -> "Grant" to onRequestLocation
+                            "Notifications" -> "Grant" to onRequestNotifications
+                            "Usage Access" -> "Open" to onOpenUsageAccess
+                            "Photo Gallery" -> "Choose" to onPickPhoto
+                            "Camera" -> "Grant" to onRequestCamera
+                            "Screen Sharing" -> "Details" to onExplainScreenSharing
+                            else -> null
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(category, style = MaterialTheme.typography.bodyMedium)
+                                Text(status, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (action != null) OutlinedButton(
+                                onClick = action.second,
+                                enabled = consentAccepted,
+                                modifier = Modifier.testTag("grant_button_${category.uppercase().replace(" ", "_")}")
+                            ) { Text(action.first) }
                         }
                     }
                     Divider()
@@ -1294,12 +1329,14 @@ private fun LoginScreen(
             Spacer(Modifier.height(8.dp))
             Text("Sign in with the account created on the official website.")
             Spacer(Modifier.height(24.dp))
-            OutlinedTextField(email, { email = it }, label = { Text("Login ID / Email") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(email, { email = it }, label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(password, { password = it }, label = { Text("Password") },
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done))
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { onLogin(email, password) }, enabled = email.isNotBlank() && password.isNotBlank(),
+            Button(onClick = { onLogin(email, password) }, enabled = LoginValidation.isValid(email, password),
                 modifier = Modifier.fillMaxWidth()) { Text("LOGIN") }
             OutlinedButton(onClick = onOpenWebsite, modifier = Modifier.fillMaxWidth()) {
                 Text("Open PrinceCircle Website")

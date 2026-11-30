@@ -655,30 +655,32 @@ def test_expired_manual_upi_entitlement_falls_back_to_free(api, monkeypatch):
     main, client = api
     _, user, headers = register(client)
     uid = user["localId"]
+    # Capture one real UTC epoch after registration, then place both persisted
+    # timestamps a full day beyond their relevant expiry boundaries. Numeric
+    # epoch values are timezone-independent in SQLite and PostgreSQL.
     now = __import__("time").time()
 
-    # Simulate a previously approved 30-day entitlement whose expiry is in the past.
-    # Backdate account creation too, so the separate 3-day trial cannot mask expiry.
+    # Simulate an expired 30-day entitlement and an account well beyond its trial.
     with main.db() as conn:
-        conn.execute("UPDATE users SET created=? WHERE uid=?", (now - main.TRIAL_SECONDS - 60, uid))
+        conn.execute("UPDATE users SET created=? WHERE uid=?", (now - main.TRIAL_SECONDS - 24 * 60 * 60, uid))
         conn.execute("DELETE FROM entitlements WHERE uid=?", (uid,))
         conn.execute(
             """INSERT INTO entitlements(uid,status,product_id,base_plan_id,token_hash,updated,expires_at)
                VALUES(?,?,?,?,?,?,?)""",
             (uid, "verified_active", "princecircle_upi_manual_1999", "30-days",
-             "upi:expired-regression", now - 31 * 24 * 60 * 60, now - 1),
+             "upi:expired-regression", now - 31 * 24 * 60 * 60, now - 24 * 60 * 60),
         )
         created = conn.execute("SELECT created FROM users WHERE uid=?", (uid,)).fetchone()["created"]
         expiry = conn.execute("SELECT expires_at FROM entitlements WHERE uid=?", (uid,)).fetchone()["expires_at"]
         assert float(created) < now - main.TRIAL_SECONDS
         assert float(expiry) < now
 
-    monkeypatch.setattr(main.time, "time", lambda: now)
+    # Do not monkeypatch time.time globally: auth-token expiry validation uses
+    # the same stdlib module and would incorrectly expire the freshly issued token.
     billing = client.get("/billing/status", headers=headers).json()
-    assert billing["expiresAt"] < now, billing
     assert billing["plan"] == "free", billing
     assert billing["premium"] is False
-    assert billing["expiresAt"] < now
+    assert float(billing["expiresAt"]) < __import__("time").time()
 
     profile = client.get("/account/profile", headers=headers).json()
     assert profile["plan"] == "free"

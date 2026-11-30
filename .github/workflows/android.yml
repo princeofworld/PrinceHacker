@@ -1,0 +1,72 @@
+name: PrinceCircle Android APK CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: princecircle-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: JVM Tests and Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java and Gradle cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Gradle 8.13 and cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Generate Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.13 --distribution-type bin
+
+      - name: Run JVM unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Print JVM test failure details
+        if: always()
+        shell: bash
+        run: |
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            while IFS= read -r report; do
+              echo "===== $report ====="
+              cat "$report"
+            done < <(find app/build/test-results/testDebugUnitTest -type f -name 'TEST-*.xml')
+          else
+            echo "JVM test XML report directory was not created."
+          fi
+          if [ -d app/build/reports/tests/testDebugUnitTest ]; then
+            find app/build/reports/tests/testDebugUnitTest -maxdepth 3 -type f -print
+          fi
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrinceCircle-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
