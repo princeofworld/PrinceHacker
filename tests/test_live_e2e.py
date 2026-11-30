@@ -72,6 +72,7 @@ def test_live_familyguard_end_to_end():
     assert "PrinceCircle" in version_info.get("releaseNotes", ""), "APK update endpoint has stale branding"
 
     dashboard_html = request("GET", "/dashboard", expected={200}).text
+    assert '<meta name="princecircle-dashboard" content="react-production"' in dashboard_html, "Deployed dashboard is not the production React entry point"
     assert '<div id="root"></div>' in dashboard_html, "React dashboard root is missing from the deployed page"
     bundle_match = re.search(r'<script[^>]+src="([^"]+\.js)"', dashboard_html)
     assert bundle_match, "React dashboard production JavaScript bundle is not linked"
