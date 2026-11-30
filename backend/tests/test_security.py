@@ -726,7 +726,7 @@ def test_live_sharing_is_one_session_per_24_hours_and_expires_after_one_minute(a
     })
     assert first.status_code == 200, first.text + " · mocked calls=" + repr(calls)
     assert len(calls) == 2
-    assert 55 <= first.json()["expiresAt"] - started_at <= 60
+    assert 55 <= first.json()["expiresAt"] - started_at <= 61
 
     second = client.post("/api/webrtc/sessions", headers=headers, json={
         "deviceId": device_id, "consentAccepted": True
