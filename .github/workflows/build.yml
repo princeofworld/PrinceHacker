@@ -60,7 +60,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+          cache: gradle          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -80,6 +81,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -242,6 +252,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+          cache: gradle
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -250,6 +261,15 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-31" "build-tools;31.0.0" "platform-tools" "emulator"
 
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
